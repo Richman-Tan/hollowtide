@@ -8,7 +8,8 @@ open it: it needs nothing else, not even a connection.
 
 An underwater world for the browser, to swim through: kelp forests, light shafts, a wreck, mantas, turtles and
 jellyfish, by day, at dusk or by moonlight, and your own body in the water, from the hands that pull you along
-to the fins you see when you look down. WebGPU, no engine, no asset files: the world is made as the page loads,
+to the fins you see when you look down. A logbook keeps what you have found; by moonlight the water glows where
+you stir it; and every few minutes a whale comes down with her calf. WebGPU, no engine, no asset files: the world is made as the page loads,
 and the page is one HTML file.
 
 | | | |
@@ -19,13 +20,15 @@ and the page is one HTML file.
 | The wreck | One of three turtles | Jellyfish glow at night |
 | ![Both hands on a yellow scooter](docs/scooter.jpg) | ![Looking down: knees, pads and yellow fins](docs/legs.jpg) | ![A turtle lit warm by the lamp at night](docs/lamp.jpg) |
 | `Shift`: the scooter | Look down: your legs | `F`: the lamp |
+| ![A humpback whale and her calf in the hall of the main canyon](docs/whale.jpg) | ![The whale by moonlight, the water glowing where she has passed](docs/glow.jpg) | ![The logbook: a card for each sight, six of them found](docs/logbook.jpg) |
+| The whale and her calf | By moonlight the water glows | `J`: the logbook |
 
 The world itself (its design, layout and shading) is ported from
 [Abyssal Garden](https://github.com/Noniv/abyssal-garden) by Noniv (Maksymilian Dendura). Hollowtide began as a
 from-scratch rebuild of that scene in a typed, modular, tested codebase; the original is kept as a reference, and
 Hollowtide's world and frames are checked against it, to the checksum and to the pixel. What Hollowtide adds is
 on top: an opening, loading in half the time without freezing the page, a swimmer with a body, a scooter and a
-lamp, three lights, turtles and jellyfish, photo mode and a tour. Both are MIT-licensed; see `LICENSE`. [`PLAN.md`](PLAN.md)
+lamp, three lights, turtles and jellyfish, a whale, a sea that glows at night, a logbook, photo mode and a tour. Both are MIT-licensed; see `LICENSE`. [`PLAN.md`](PLAN.md)
 has the plan, and [`docs/milestones.md`](docs/milestones.md) what was built in which order and how each step was
 checked. The pictures here are frames of the page itself (`npm run shots:readme`).
 
@@ -124,7 +127,7 @@ A fresh clone can run all of that. The other scripts, and what each needs first:
 | Script | What it does | Needs |
 |---|---|---|
 | `node tests/browser/boot.mjs` | The quickest test in a browser: both builds start and draw. About 15 s | `npm run build && npm run build:harness` |
-| `node tests/browser/shell.mjs` (and `panel`, `log`, `body`, `life`, `mood`, `touch`) | Loading, keys, settings, photo mode and tour; the panel, its hints and a gamepad in it; the logbook and what is found how; the swimmer; turtles, jellyfish and fish; the three lights; a touchscreen | `npm run build:harness` |
+| `node tests/browser/shell.mjs` (and `panel`, `log`, `body`, `life`, `mood`, `touch`) | Loading, keys, settings, photo mode and tour; the panel, its hints and a gamepad in it; the logbook and what is found how; the swimmer; turtles, jellyfish, fish and the whale; the three lights and the glow; a touchscreen | `npm run build:harness` |
 | `npm run test:browser` | All of the browser tests: the ones above, and frames, checksums and swimming compared with the original. About twenty minutes, a Chrome window in view throughout | The original's data: `npm run ref:capture` and `npm run ref:dump` at each detail level (see the reference rig) |
 | `npm run test:safari` | The build starts from `file://` in Safari and draws (Safari is left open on the test page) | macOS |
 | `npm run shots:readme` | The pictures in this file | Nothing more |
@@ -235,6 +238,30 @@ schools of fish within sight, each of which goes about in a trail of its own.
 - They are scaled by how much living things shine in the light that is on (`MOOD_GLOW`): all of it by moonlight,
   an eighth at dusk, nothing at noon, when none is let go and a frame is what it was to the bit.
 - They run on the scene's time, so a photograph's moment holds them still, and running it back unlights them.
+
+### The whale
+
+A humpback, thirteen metres long, and her calf. She is sculpted the way the turtle is (a distance function
+meshed with surface nets, in the worker, after everything the first frame needs) and moved in her vertex shader:
+a wave down the spine that grows towards the tail, the flukes leading it, the long white fins sculling.
+
+The plan was for her to cross the world. The world would not have it: outside its canyons the rock stands to
+within five metres of the surface, and where it does not, kelp does, so there is no way through for an animal
+nine metres across the fins. The one space with room for her is the open hall of the main canyon, south of
+the stone tail, which is where the swimmer wakes. So she comes to it:
+
+- Every five and a half minutes, the first time half a minute after the first dive, she sets out from beyond
+  what the water lets anyone see, travels in just under the surface, over the rim, and winds down into the hall:
+  three times round a circle of ten metres, down to thirty metres and up again, and away over the far rim. The
+  next time she comes from the other side.
+- When the page starts, 48 ways in are tried against the collision field and the kelp: the one with no rock
+  anywhere in it, no kelp where she circles, and the least kelp to brush past under the surface is hers (in the
+  authored world, fourteen metres of it, a hundred metres from the hall). If no way is good enough, as with
+  another seed's kelp it may not be, she stays away.
+- She is heard first. The soundscape has had distant whale calls from the start; while she is near they are
+  hers, louder, more often, and from the side she is on.
+- She leans into her turns, and a little towards a swimmer who comes close; she cannot be swum through; she is
+  in the logbook; and by moonlight she stirs more of the glow than anything else in the sea.
 
 ### The opening
 

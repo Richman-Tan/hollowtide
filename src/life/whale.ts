@@ -236,6 +236,22 @@ export function inTheWay(field: CollisionField, kelp: Float32Array, passage: Pas
 /** Her way on a heading: for looking at what is in it. */
 export const routeAt = (heading: number, side = 1): Passage => walk(heading, side);
 
+/** How many ways in there are to try: each heading, going round either way. */
+const WAYS = HEADINGS * 2;
+/** The best way found so far, and how much kelp it brushes. */
+interface Choice {
+  passage: Passage | null;
+  least: number;
+}
+/** Tries one more way in: it is the best so far if it has no rock, no kelp where she circles, and less kelp than any before. */
+function consider(field: CollisionField, kelp: Float32Array, i: number, choice: Choice): void {
+  const passage = walk(((i >> 1) * Math.PI * 2) / HEADINGS, i & 1 ? -1 : 1);
+  const found = inTheWay(field, kelp, passage);
+  if (found.some((each) => each[3] === 1 || each[1]! < CRUISE - 4) || found.length >= choice.least) return;
+  choice.passage = passage;
+  choice.least = found.length;
+}
+
 /**
  * Her passage through this world. Of the headings she could come in on, going round either way, the one with
  * no rock anywhere in it, no kelp where she circles, and the fewest crowns of kelp to brush past under the
@@ -243,16 +259,26 @@ export const routeAt = (heading: number, side = 1): Passage => walk(heading, sid
  * even that one is thick with it, and she stays away.
  */
 export function chartPassage(field: CollisionField, kelp: Float32Array): Passage | null {
-  let best: Passage | null = null;
-  let least = KELP_BRUSHED + 1;
-  for (let i = 0; i < HEADINGS * 2; i++) {
-    const passage = walk(((i >> 1) * Math.PI * 2) / HEADINGS, i & 1 ? -1 : 1);
-    const found = inTheWay(field, kelp, passage);
-    if (found.some((each) => each[3] === 1 || each[1]! < CRUISE - 4) || found.length >= least) continue;
-    best = passage;
-    least = found.length;
+  const choice: Choice = { passage: null, least: KELP_BRUSHED + 1 };
+  for (let i = 0; i < WAYS; i++) consider(field, kelp, i, choice);
+  return choice.passage;
+}
+
+/**
+ * The same, a few ways at a time with a `pause` between: trying them all at once is some tens of milliseconds
+ * on the main thread, which the page does not have to spare while it is starting.
+ */
+export async function chartPassageGently(
+  field: CollisionField,
+  kelp: Float32Array,
+  pause: () => Promise<unknown>,
+): Promise<Passage | null> {
+  const choice: Choice = { passage: null, least: KELP_BRUSHED + 1 };
+  for (let i = 0; i < WAYS; i++) {
+    consider(field, kelp, i, choice);
+    if (i % 3 === 2) await pause();
   }
-  return best;
+  return choice.passage;
 }
 
 /** A point `metres` along a passage, and the way it heads there. */

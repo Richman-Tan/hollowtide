@@ -36,7 +36,7 @@ export interface GenerateOptions {
   seed?: number;
 }
 
-type Results = Extract<FromWorker, { type: 'setPieces' | 'body' | 'world' | 'collision' }>;
+type Results = Extract<FromWorker, { type: 'setPieces' | 'body' | 'whale' | 'world' | 'collision' }>;
 
 /**
  * Runs one job in a worker of its own. `start` is called when the worker is up and sends it its job; each
@@ -63,6 +63,7 @@ function run(
           break;
         case 'setPieces':
         case 'body':
+        case 'whale':
         case 'world':
         case 'collision':
           // the marks named hollowtide:… are how the benchmark sees where loading time goes
@@ -124,8 +125,8 @@ export async function generateWorld(
     else if (result.type === 'body') {
       body.resolve(result.body);
       turtle.resolve(result.turtle);
-      whale.resolve(result.whale);
-    } else if (result.type === 'world') grown.resolve(result.world);
+    } else if (result.type === 'whale') whale.resolve(result.whale);
+    else if (result.type === 'world') grown.resolve(result.world);
     else collision.resolve(result.collision);
   };
   Promise.all([

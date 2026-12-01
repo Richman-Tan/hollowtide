@@ -65,7 +65,7 @@ import {
 import { createPhoto, type Photo } from './photo';
 import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer, stirWhale } from '../life/glow';
 import {
-  chartPassage,
+  chartPassageGently,
   FIRST_AFTER,
   inTheWay,
   keepOut,
@@ -412,8 +412,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       tell('stage', 'uploaded');
       // what the swimmer collides with follows a moment later: nothing on screen waits for it
       // and so do the swimmer's arms, which are not seen before the dive
-      const sculpted = Promise.all([made.collision, made.body, made.turtle, made.whale]);
-      collisionReady = sculpted.then(async ([field, body, turtle, whale]) => {
+      collisionReady = Promise.all([made.collision, made.body, made.turtle]).then(async ([field, body, turtle]) => {
         collision = field;
         renderer.setBody(body);
         // jellyfish and turtles go where there is open water, which the collision field knows. (Each of these
@@ -425,11 +424,14 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         await breathe();
         if (turtles) renderer.setTurtles(turtle, turtles);
         await breathe();
-        // the whale's way through, if there is water for her all along it in this world
+        // The whale's way through, if there is water for her in this world: found a few ways at a time (all at
+        // once it is tens of milliseconds, which a page that is starting has not got to spare). Her mesh comes
+        // when the worker has sculpted it, after the swimmer's body.
         if (tuning.whale) {
-          renderer.setWhale(whale);
-          passage = chartPassage(field, kelp);
           keptKelp = kelp;
+          const [way, whale] = await Promise.all([chartPassageGently(field, kelp, breathe), made.whale]);
+          renderer.setWhale(whale);
+          passage = way;
         }
         // (told last: tests take this as the sign that everything that lives here has been placed)
         if (harness) harness.collision = field;

@@ -61,8 +61,10 @@ async function buildSetPieces(scope: WorkerScope, level: Level, checksums: boole
   // not part of the original's world and waits its turn the same way)
   const body = buildBody();
   const turtle = buildTurtle();
+  scope.postMessage({ type: 'body', body, turtle }, buffersOf([body, turtle]));
+  // (and the whale after them: she is not here for the first half minute, and the arms are not to wait for her)
   const whale = buildWhale();
-  scope.postMessage({ type: 'body', body, turtle, whale }, buffersOf([body, turtle, whale]));
+  scope.postMessage({ type: 'whale', whale }, buffersOf([whale]));
   scope.postMessage({ type: 'done' }, []);
 }
 

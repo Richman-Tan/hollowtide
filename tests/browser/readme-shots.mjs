@@ -24,6 +24,7 @@ const SHOTS = {
     { name: 'turtle', view: { turtle: 0 }, time: 6 },
     { name: 'scooter', view: { viewpoint: 4 }, time: 3, body: { equip: 1, throttle: 1, spin: 0.4, lean: 1 } },
     { name: 'legs', view: { down: 4 }, time: 3, body: { pitch: -1.31, kick: 1.6 } },
+    { name: 'whale', view: { whale: 73 }, time: 3 },
   ],
   dusk: [{ name: 'dusk', view: { viewpoint: 5 }, time: 3 }],
   moon: [
@@ -58,9 +59,11 @@ for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entrie
   try {
     const { error } = await chrome.open(`${host.origin}/?mood=${mood}`, { pause: true, tuning: 'tuned' });
     if (error) throw new Error(error);
-    await chrome.page.waitForFunction(() => window.__hollowtide.harness.turtles().length > 0, null, {
-      timeout: 30_000,
-    });
+    await chrome.page.waitForFunction(
+      () => window.__hollowtide.harness.turtles().length > 0 && window.__hollowtide.passage(),
+      null,
+      { timeout: 30_000 },
+    );
     for (const shot of shots) {
       const jpeg = await chrome.page.evaluate(async ({ view, time, body, lamp }) => {
         const h = window.__hollowtide.harness;
@@ -87,6 +90,10 @@ for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entrie
             p[2] + (ahead[1] * 0.8 - ahead[0] * 0.55) * d,
             ...p,
           ];
+        } else if (view.whale !== undefined) {
+          // the whale, so many seconds into a passage: from fourteen metres off her left side, a little below her
+          const [x, y, z, tx, , tz] = window.__hollowtide.whale(view.whale);
+          pose = [x + tz * 14 + tx * 3, y - 2, z - tx * 14 + tz * 3, x, y, z];
         } else {
           // the biggest jellyfish, from five of its radii away
           const j = h.jellies();
@@ -100,6 +107,7 @@ for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entrie
         const png = h.capture(pose, time).png;
         h.poseBody(null);
         h.lamp(0);
+        if (view.whale !== undefined) window.__hollowtide.whale(-500); // (and she is gone again)
         // scaled down to 1600 wide and saved as a JPEG
         const bitmap = await createImageBitmap(await (await fetch(png)).blob());
         const canvas = new OffscreenCanvas(1600, Math.round((1600 * bitmap.height) / bitmap.width));
@@ -121,5 +129,79 @@ for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entrie
   } finally {
     await chrome.close();
   }
+}
+
+// ---- two pictures that need the page running: the glow (sparks are let go as things move) and the logbook
+/** Dives in a light, does something, and saves the page as it then looks: 1600 pixels wide. */
+async function live(name, mood, act) {
+  const chrome = await launch({ dpr: 2, viewport: { width: 800, height: 450 } });
+  try {
+    await chrome.open(`${host.origin}/?mood=${mood}`, { tuning: 'tuned' });
+    await chrome.page.waitForFunction(
+      () =>
+        document.body.className === 'home' && window.__hollowtide.harness.collision && window.__hollowtide.passage(),
+      null,
+      { timeout: 60_000 },
+    );
+    await chrome.page.waitForTimeout(1500);
+    await chrome.page.keyboard.press('KeyW');
+    await chrome.page.waitForFunction(() => document.body.className.startsWith('playing'), null, { timeout: 30_000 });
+    await chrome.page.waitForTimeout(3200);
+    await act(chrome.page);
+    const file = path.join(out, `${name}.jpg`);
+    await chrome.page.screenshot({ path: file, type: 'jpeg', quality: 86 });
+    console.log(`${path.relative(root, file)}  ${(readFileSync(file).length / 1024).toFixed(0)} KiB`);
+  } finally {
+    await chrome.close();
+  }
+}
+const go = (page, from, to) =>
+  page.evaluate(([from, to]) => window.__hollowtide.harness.go(...from, ...to), [from, to]);
+if (!process.argv.includes('--icon')) {
+  // the whale by moonlight, from ahead of her and to one side, in the wake she lights
+  await live('glow', 'moon', async (page) => {
+    await page.addStyleTag({ content: '#lamp, #mute, #open-menu, #note, #found { display: none !important }' });
+    await page.keyboard.press('KeyF'); // the lamp off: the glow shows best without it
+    await page.evaluate(() => window.__hollowtide.whale(70));
+    await page.waitForTimeout(500);
+    const her = await page.evaluate(() => window.__hollowtide.whale());
+    const [x, y, z, tx, , tz] = her;
+    await go(page, [x + tz * 12 + tx * 14, y - 2, z - tx * 12 + tz * 14], [x + tx * 7, y, z + tz * 7]);
+    await page.waitForTimeout(1500);
+  });
+  // the logbook, with half a dozen sights in it
+  await live('logbook', 'noon', async (page) => {
+    for (const [from, to] of [
+      [
+        [-4, -33, -5],
+        [-9, -31, -10],
+      ],
+      [
+        [55, -24, 20],
+        [58, -22, 8],
+      ],
+      [
+        [19, -21, -15],
+        [19, -21, -30],
+      ],
+      [
+        [-60, -32, 8],
+        [-60, -32, 0],
+      ],
+      [
+        [6, -38, 84],
+        [6, -38, 100],
+      ],
+      [
+        [0, -38, -33],
+        [-10, -38, -33],
+      ],
+    ]) {
+      await go(page, from, to);
+      await page.waitForTimeout(1100);
+    }
+    await page.keyboard.press('KeyJ');
+    await page.waitForTimeout(1300);
+  });
 }
 host.close();

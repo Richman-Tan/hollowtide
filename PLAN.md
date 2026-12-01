@@ -261,7 +261,7 @@ in the faithful tuning, and the comparisons with the original are untouched.
 | 16 | **Housekeeping.** What the page says moves out of `boot.ts`, and photo mode with it; the CI's actions are brought up to date; the size budget is raised for what follows, with the reason written beside it | The whole suite passes with no check changed |
 | 17 | **The logbook** | Each sight is logged by swimming to it and by nothing else; the book survives a reload; the page and the toast work by key, pad and finger |
 | 18 | **The glow** | By moonlight the hands leave sparks that fade; at noon not one is drawn; a frame at noon is what it was to the pixel |
-| 19 | **The whale** | She is where the page thinks she is, never in rock or kelp, on every pass; she can be met, heard coming, and not swum through |
+| 19 | **The whale** | She is where the page thinks she is, never in rock, on every pass; she can be met, heard coming, and not swum through |
 
 ### What all three share: where the animals are
 
@@ -298,10 +298,13 @@ TypeScript (`src/life/whereabouts.ts`), with a test that holds each number equal
 
 - **A humpback and her calf**, sculpted the way the turtle is (a distance function meshed with surface nets),
   moved in the vertex shader: a wave down the spine, the flukes following, the long white fins sculling.
-- **The passage.** Every four and a half minutes, the first a minute after the first dive, she crosses the main
-  canyon over the stone tail, taking about a hundred seconds, alternately one way and the other. The route is
-  authored and then checked against the collision field and the kelp when the page starts: with another seed's
-  kelp in the way she flies higher, or stays away.
+- **The passage.** Planned: every four and a half minutes she crosses the main canyon over the stone tail. As
+  built: the world has no way across for an animal her size (outside the canyons the rock stands to within five
+  metres of the surface, and tall kelp stands in the canyon round the tail), so she comes down instead. Every
+  five and a half minutes, the first time half a minute after the first dive, she travels in just under the
+  surface, over the rim of the open hall where the swimmer wakes, winds down into it three times round and up
+  again, and leaves over the far rim. The heading is chosen when the page starts: of 48, the one with no rock,
+  no kelp where she circles and the least kelp under the surface; with none good enough she stays away.
 - **Heard first.** The soundscape has had distant whale calls from the start. As she comes they are hers:
   nearer, and from her side.
 - **Met.** Within a dozen metres she rolls a little towards the swimmer. She cannot be swum through.
@@ -310,7 +313,7 @@ TypeScript (`src/life/whereabouts.ts`), with a test that holds each number equal
 ### What it will cost
 
 About 14 KiB by estimate against 9 of room: the budget goes to 240 KiB, and the reason is written in
-`tools/build.mjs`.
+`tools/build.mjs`. (As built: 24 KiB, of which the logbook is half; the page is at 235.)
 
 ### Verification
 

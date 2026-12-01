@@ -46,7 +46,8 @@ export type FromWorker =
   | { type: 'checksum'; name: string; length: number; sha256: string }
   | ({ type: 'setPieces' } & SetPieces)
   /** the swimmer's arms and gear: sculpted after the set pieces are handed over, as no first frame needs them */
-  | { type: 'body'; body: BodyMeshes; turtle: TurtleMesh; whale: TurtleMesh }
+  | { type: 'body'; body: BodyMeshes; turtle: TurtleMesh }
+  | { type: 'whale'; whale: TurtleMesh }
   /** the grown world */
   | { type: 'world'; world: Grown }
   /** what the camera collides with: worked out after the world has been handed over, as nothing draws it */

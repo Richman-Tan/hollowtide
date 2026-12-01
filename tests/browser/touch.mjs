@@ -190,12 +190,17 @@ for (const [name, viewport] of [
     await tap('#open-log');
     await chrome.page.waitForTimeout(400);
     const logPage = await chrome.page.evaluate(() => {
+      // (held upright the page lies on its side: the button's width is then its height on the screen)
       const back = document.getElementById('log-back').getBoundingClientRect();
       return {
         state: document.body.className,
         cards: document.querySelectorAll('#sights figure').length,
         back:
-          back.width > 40 && back.left >= 0 && back.top >= 0 && back.right <= innerWidth && back.bottom <= innerHeight,
+          Math.max(back.width, back.height) > 40 &&
+          back.left >= 0 &&
+          back.top >= 0 &&
+          back.right <= innerWidth &&
+          back.bottom <= innerHeight,
       };
     });
     await tap('#log-back');
