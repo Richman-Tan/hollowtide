@@ -120,7 +120,7 @@ declare global {
        * harness builds: where the whale is and how she heads, or null; given a number, first has her that many
        * seconds into a passage (or, negative, that long before one)
        */
-      whale?: (into?: number) => number[] | null;
+      whale?: (into?: number, later?: number) => number[] | null;
       /** harness builds: how long the whale's way through this world is, metres (0: there is none) */
       passage?: () => number;
       /**
@@ -631,11 +631,14 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           ? inTheWay(collision, keptKelp, heading === undefined ? passage! : routeAt(heading, side))
           : null;
       hook.kelp = () => [...keptKelp];
-      hook.whale = (into) => {
+      hook.whale = (into, later = 0) => {
         if (into !== undefined) firstDived = time - FIRST_AFTER - into;
-        // (and she is drawn there in the frames a test asks for while the loop stands)
+        // (and she is drawn there in the frames a test asks for while the loop stands; `later` is that many
+        // seconds further into her strokes, for looking at how she moves)
         const her =
-          passage && firstDived < Infinity ? whaleAt(passage, time - firstDived, time, renderer.camera, whales) : null;
+          passage && firstDived < Infinity
+            ? whaleAt(passage, time - firstDived, time + later, renderer.camera, whales)
+            : null;
         renderer.whales = her && whales;
         return her;
       };

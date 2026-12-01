@@ -24,7 +24,7 @@ const SHOTS = {
     { name: 'turtle', view: { turtle: 0 }, time: 6 },
     { name: 'scooter', view: { viewpoint: 4 }, time: 3, body: { equip: 1, throttle: 1, spin: 0.4, lean: 1 } },
     { name: 'legs', view: { down: 4 }, time: 3, body: { pitch: -1.31, kick: 1.6 } },
-    { name: 'whale', view: { whale: 73 }, time: 3 },
+    { name: 'whale', view: { whale: 58 }, time: 3 },
   ],
   dusk: [{ name: 'dusk', view: { viewpoint: 5 }, time: 3 }],
   moon: [
@@ -162,7 +162,7 @@ if (!process.argv.includes('--icon')) {
   await live('glow', 'moon', async (page) => {
     await page.addStyleTag({ content: '#lamp, #mute, #open-menu, #note, #found { display: none !important }' });
     await page.keyboard.press('KeyF'); // the lamp off: the glow shows best without it
-    await page.evaluate(() => window.__hollowtide.whale(70));
+    await page.evaluate(() => window.__hollowtide.whale(59));
     await page.waitForTimeout(500);
     const her = await page.evaluate(() => window.__hollowtide.whale());
     const [x, y, z, tx, , tz] = her;

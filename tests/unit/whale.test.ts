@@ -10,9 +10,11 @@ import {
   HALL,
   inTheWay,
   keepOut,
+  MOUTH,
   WHALE_EYE,
   WHALE_FLOATS,
   WHALE_SHOULDER,
+  WHALE_SIZE,
   WHALE_SPEED,
   WHALE_STOCK,
   whaleAt,
@@ -67,14 +69,14 @@ describe('the whale', () => {
       }
       limbs[view.getUint8(i * BODY_VERTEX_BYTES + 16)]!++;
     }
-    // thirteen metres long, nine across the fins, and nothing cut off by the box she was sculpted in
+    // thirteen metres long, eight across the fins, and nothing cut off by the box she was sculpted in
     expect(back).toBeGreaterThan(1.4);
     expect(back).toBeLessThan(1.8);
     expect(max[2]! - min[2]!).toBeGreaterThan(12);
     expect(max[2]! - min[2]!).toBeLessThan(13.3);
-    expect(max[0]! - min[0]!).toBeGreaterThan(8);
-    expect(max[0]!).toBeLessThan(4.7);
-    expect(min[1]!).toBeGreaterThan(-2.45);
+    expect(max[0]! - min[0]!).toBeGreaterThan(7.6);
+    expect(max[0]!).toBeLessThan(4.45);
+    expect(min[1]!).toBeGreaterThan(-2.7);
     expect(Math.abs(sum / count)).toBeLessThan(0.02);
     expect(limbs[1]).toBeGreaterThan(500); // the long fins
     expect(limbs[2]).toBeGreaterThan(200); // the flukes
@@ -87,6 +89,9 @@ describe('the whale', () => {
     expect(shader).toContain(`const SHOULDER = ${wgsl(WHALE_SHOULDER)};`);
     expect(shader).toContain(`const STOCK = ${wgsl(WHALE_STOCK)};`);
     expect(shader).toContain(`const EYE = ${wgsl(WHALE_EYE)};`);
+    expect(shader).toContain(
+      `const MOUTH = array<f32, 5>(${MOUTH.map((n) => String(n).replace(/^0\./, '.')).join(', ')});`,
+    );
   });
 
   it('has a way in under the surface, down round the hall and out again, a metre at a time and never a sharp turn', () => {
@@ -159,10 +164,10 @@ describe('the whale', () => {
     const start = whaleAt(passage, FIRST_AFTER, 0, camera, out)!;
     expect(Math.hypot(start[0]! - HALL[0], start[2]! - HALL[1])).toBeGreaterThan(120);
     const later = whaleAt(passage, FIRST_AFTER + 20, 20, camera, new Float32Array(WHALE_FLOATS * 2))!;
-    expect(Math.hypot(later[0]! - start[0]!, later[1]! - start[1]!, later[2]! - start[2]!)).toBeCloseTo(
-      20 * WHALE_SPEED,
-      0,
-    );
+    // (to within the surge of a stroke)
+    expect(
+      Math.abs(Math.hypot(later[0]! - start[0]!, later[1]! - start[1]!, later[2]! - start[2]!) - 20 * WHALE_SPEED),
+    ).toBeLessThan(1);
     expect(later[3]).toBeGreaterThan(0.9); // heading east
     const crossing = passage.length / WHALE_SPEED;
     expect(whaleAt(passage, FIRST_AFTER + crossing + 1, 0, camera, out)).toBeNull();
@@ -170,18 +175,32 @@ describe('the whale', () => {
     const back = whaleAt(passage, FIRST_AFTER + EVERY + 20, 0, camera, out)!;
     expect(back[0]).toBeGreaterThan(60);
     expect(back[3]).toBeLessThan(-0.9); // heading west
-    // in the hall she leans into her turn; the calf is beside her, smaller, heading the same way
+    // At the bottom of her circling she is rolling right over; the calf is to her side and behind her long fin,
+    // smaller, heading the same way, and never inside her.
     const middle = whaleAt(passage, FIRST_AFTER + crossing / 2, 7, camera, out)!;
-    expect(middle[1]).toBeLessThan(-28);
-    expect(Math.abs(out[7]!)).toBeGreaterThan(0.1);
-    const calf = [...out.slice(WHALE_FLOATS, WHALE_FLOATS + 8)];
-    const apart = Math.hypot(calf[0]! - middle[0]!, calf[1]! - middle[1]!, calf[2]! - middle[2]!);
-    expect(apart).toBeGreaterThan(2.5);
-    expect(apart).toBeLessThan(5.5);
-    expect(calf[1]).toBeLessThan(middle[1]!);
-    expect(calf[3]).toBeLessThan(0.5);
-    expect(out[3]).toBe(1);
-    expect([calf[4], calf[5], calf[6]]).toEqual([out[4], out[5], out[6]]);
+    expect(middle[1]).toBeLessThan(-27);
+    expect(Math.abs(out[7]!)).toBeGreaterThan(2);
+    expect(out[3]).toBeCloseTo(WHALE_SIZE, 6);
+    for (let t = 0; t < 60; t += 1.7) {
+      const her = whaleAt(passage, FIRST_AFTER + crossing / 2 - 30 + t, t, camera, out)!;
+      const calf = [...out.slice(WHALE_FLOATS, WHALE_FLOATS + 8)];
+      const [ox, oy, oz] = [calf[0]! - her[0]!, calf[1]! - her[1]!, calf[2]! - her[2]!];
+      const behind = ox * her[3]! + oy * her[4]! + oz * her[5]!;
+      const beside = Math.hypot(ox - her[3]! * behind, oz - her[5]! * behind);
+      expect(beside).toBeGreaterThan(2.4);
+      expect(behind).toBeLessThan(-1.5);
+      expect(Math.hypot(ox, oy, oz)).toBeLessThan(7);
+      expect(calf[3]).toBeLessThan(0.5);
+      expect([calf[4], calf[5], calf[6]]).toEqual([out[4], out[5], out[6]]);
+    }
+    // she strokes harder climbing than gliding down, and wanders off her line only where there is room
+    const down = whaleAt(passage, FIRST_AFTER + (passage.hall[0] + 40) / WHALE_SPEED, 0, camera, out)!;
+    const effortDown = out[9]!;
+    whaleAt(passage, FIRST_AFTER + (passage.hall[1] - 40) / WHALE_SPEED, 0, camera, out);
+    expect(out[9]).toBeGreaterThan(effortDown + 0.2);
+    expect(down[4]).toBeLessThan(-0.1);
+    const onHerWay = (t: number) => whaleAt(passage, FIRST_AFTER + 20, t, camera, out)!;
+    expect(onHerWay(3)[1]).toBeCloseTo(onHerWay(11)[1]!, 6);
   });
 
   it('leans a little towards a swimmer who is near, and cannot be swum through', () => {
@@ -208,7 +227,7 @@ describe('the whale', () => {
     const spine = (k: number) => [her[0]! + her[3]! * k, her[1]! + her[4]! * k, her[2]! + her[5]! * k];
     const k = (camera.x - her[0]!) * her[3]! + (camera.y - her[1]!) * her[4]! + (camera.z - her[2]!) * her[5]!;
     const [sx, sy, sz] = spine(k);
-    expect(Math.hypot(camera.x - sx!, camera.y - sy!, camera.z - sz!)).toBeCloseTo(2.3, 1);
+    expect(Math.hypot(camera.x - sx!, camera.y - sy!, camera.z - sz!)).toBeCloseTo(2.5, 1);
     expect(camera.y).toBeGreaterThan(her[1]!); // out the side they were nearest: upwards
     lookAt(camera, her[0]!, her[1]! + 3, her[2]!, her[0]!, her[1]!, her[2]!);
     expect(keepOut(camera, her)).toBe(false);

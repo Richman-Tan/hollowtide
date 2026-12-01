@@ -241,9 +241,20 @@ schools of fish within sight, each of which goes about in a trail of its own.
 
 ### The whale
 
-A humpback, thirteen metres long, and her calf. She is sculpted the way the turtle is (a distance function
-meshed with surface nets, in the worker, after everything the first frame needs) and moved in her vertex shader:
-a wave down the spine that grows towards the tail, the flukes leading it, the long white fins sculling.
+A humpback, fourteen metres long, and her calf. She is sculpted the way the turtle is (a distance function
+meshed with surface nets, in the worker, after everything the first frame needs): the flat head with its rows
+of knobs, the lower jaw standing out under the line of the mouth, the pleated throat, the long fins with their
+scalloped leading edge, the small hooked fin on its hump, the knuckles of the tail stock, the broad flukes.
+
+She is moved in her vertex shader, and what moves her is a stroke: a wave that runs back along her spine every
+3.8 seconds, hardly there a quarter of the way along her, where she pivots, a little at the head, which nods
+against it, and a metre and a half either way at the flukes, which are turned against the water as they go.
+Each slice of her stands square to the line through her at that place, so she bends as one animal. The long
+fins scull from the shoulder, the tip following the root. She strokes harder climbing than gliding down, surges
+a little with every stroke, and where there is room wanders off her line. And once in every visit, at the
+bottom of her circling, she rolls right over, slowly, white belly up and fins spread, as humpbacks do; the calf
+does it after her. It keeps to her side, behind her long fin: level with her back, then under her belly,
+falling behind and catching up.
 
 The plan was for her to cross the world. The world would not have it: outside its canyons the rock stands to
 within five metres of the surface, and where it does not, kelp does, so there is no way through for an animal
