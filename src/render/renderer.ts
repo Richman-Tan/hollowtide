@@ -60,6 +60,10 @@ export interface Renderer {
   setBody(meshes: BodyMeshes): void;
   /** The swimmer's own bubbles, when they have changed (src/body/breath.ts). */
   setOwnBubbles(data: Float32Array): void;
+  /** The glow's new sparks (life/glow.ts: the ring, the place after the last, how many are new). */
+  setSparks(data: Float32Array, next: number, fresh: number): void;
+  /** Whether the ring of sparks is drawn (it need not be once the last has burnt out, nor in daylight). */
+  sparks: boolean;
   /** Puts jellyfish in the water: eight floats each (src/world/jellies.ts). */
   setJellies(instances: Float32Array): void;
   /** The jellyfish that were put in, or none. */
@@ -124,6 +128,13 @@ export async function createRenderer(
     body: createBodyParts(),
     setBody: (meshes) => bodyDraw.setMeshes(meshes),
     setOwnBubbles: (data) => sceneDraw.setOwnBubbles(data),
+    setSparks: (data, next, fresh) => sceneDraw.setSparks(data, next, fresh),
+    get sparks() {
+      return sceneDraw.sparks;
+    },
+    set sparks(on) {
+      sceneDraw.sparks = on;
+    },
     jellies: null,
     setJellies(instances) {
       renderer.jellies = instances;

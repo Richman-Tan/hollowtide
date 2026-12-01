@@ -29,6 +29,8 @@ export interface Soundscape {
   scooter(throttle: number): void;
   /** The swimmer breathes out: a run of bubbles by the ears. */
   exhale(): void;
+  /** Something has been found: two soft notes, the second a fifth above the first. */
+  found(): void;
 }
 
 export function createSoundscape(camera: Camera, startMuted: boolean): Soundscape {
@@ -38,6 +40,7 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
   let throttle = 0;
   let volume = 1;
   let exhaling = false;
+  let finding = false;
   // its own random stream: the sound never disturbs anything else that draws random numbers
   const random = new Random();
   random.reseed(300);
@@ -191,6 +194,12 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
           tt += rr(0.045, 0.1) * (1 + n / 12);
         }
       }
+      if (finding) {
+        finding = false;
+        play(chimes, t, 587.33, 587.33, 2.6, 0.07, 0.02);
+        play(chimes, t + 0.19, 880, 880, 3.4, 0.06, 0.02);
+        nextChime = Math.max(nextChime, t + 6); // (the water's own chimes leave them room)
+      }
       if (t > nextBubbles) {
         // a burst of one to six bubbles: short rising blips, smaller bubbles higher and shorter
         let tt = t;
@@ -238,6 +247,9 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
     },
     exhale() {
       exhaling = true;
+    },
+    found() {
+      finding = true;
     },
     scooter(value) {
       throttle = value;

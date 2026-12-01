@@ -186,6 +186,25 @@ for (const [name, viewport] of [
       `${name}: look speed has its slider, and a tap on a slider moves it (field of view ${fov[0]})`,
     );
 
+    // ---- the logbook is a page of the panel: its button opens it, and the way back is on the screen
+    await tap('#open-log');
+    await chrome.page.waitForTimeout(400);
+    const logPage = await chrome.page.evaluate(() => {
+      const back = document.getElementById('log-back').getBoundingClientRect();
+      return {
+        state: document.body.className,
+        cards: document.querySelectorAll('#sights figure').length,
+        back:
+          back.width > 40 && back.left >= 0 && back.top >= 0 && back.right <= innerWidth && back.bottom <= innerHeight,
+      };
+    });
+    await tap('#log-back');
+    await chrome.page.waitForTimeout(300);
+    check(
+      logPage.state === 'menu log' && logPage.cards === 16 && logPage.back && (await state(chrome)) === 'menu',
+      `${name}: the panel's logbook button opens the book (${logPage.cards} cards), and its back button, on the screen, goes back`,
+    );
+
     // ---- a tour and a photo, from the panel
     await tap('#tour');
     check((await state(chrome)).startsWith('playing'), `${name}: "a tour" closes the panel`);

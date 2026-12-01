@@ -43,6 +43,8 @@ export interface Harness {
   trace(pose: number[], steps: SwimStep[]): number[];
   /** Where the camera is, where it looks, and how far it is from the rock (negative: in open water). */
   camera(): { x: number; y: number; z: number; yaw: number; pitch: number; rockDistance: number };
+  /** Puts the swimmer at a place, looking at a point: for tests of what is found by going somewhere. */
+  go(x: number, y: number, z: number, tx: number, ty: number, tz: number): void;
   /** Distance to the rock at a point, metres: positive inside it (NaN before the collision field has arrived). */
   rockAt(x: number, y: number, z: number): number;
   /**
@@ -302,6 +304,7 @@ export function createHarness(
     },
 
     rockAt: (x, y, z) => (collision ? rockDistance(collision, x, y, z) : NaN),
+    go: (x, y, z, tx, ty, tz) => lookAt(renderer.camera, x, y, z, tx, ty, tz),
 
     camera() {
       const { x, y, z, yaw, pitch } = renderer.camera;

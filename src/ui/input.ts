@@ -51,7 +51,18 @@ export function bindInput(canvas: HTMLCanvasElement, intent: Intent, actions: In
     turnDown: 0,
   };
   /** what a gamepad is asking for: sticks -1..1 */
-  const pad = { forward: 0, right: 0, up: 0, fast: false, turnX: 0, turnY: 0, button: false, lamp: false, on: false };
+  const pad = {
+    forward: 0,
+    right: 0,
+    up: 0,
+    fast: false,
+    turnX: 0,
+    turnY: 0,
+    button: false,
+    lamp: false,
+    log: false,
+    on: false,
+  };
   /** for how many readings in a row the gamepad has pointed the same way in the panel, and whether B is down */
   let pointing = 0;
   let back = false;
@@ -153,7 +164,7 @@ export function bindInput(canvas: HTMLCanvasElement, intent: Intent, actions: In
   };
   addEventListener('keydown', (event) => {
     // (with the panel up only the keys that mean something there: stats, sound, and Esc to close it again)
-    if (actions.menuOpen() && !/^(KeyH|KeyM|Escape)$/.test(actions.bound(event.code))) return;
+    if (actions.menuOpen() && !/^(KeyH|KeyM|KeyJ|Escape)$/.test(actions.bound(event.code))) return;
     // (Space on a button that has the focus presses that button, as it does anywhere)
     if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
     actions.onGesture();
@@ -237,7 +248,7 @@ export function bindInput(canvas: HTMLCanvasElement, intent: Intent, actions: In
     if (!found) {
       if (!pad.on) return;
       pad.forward = pad.right = pad.up = pad.turnX = pad.turnY = 0;
-      pad.fast = pad.button = pad.lamp = pad.on = false;
+      pad.fast = pad.button = pad.lamp = pad.log = pad.on = false;
       apply();
       return;
     }
@@ -262,6 +273,9 @@ export function bindInput(canvas: HTMLCanvasElement, intent: Intent, actions: In
     // Y: the lamp
     if (pressed(3) && !pad.lamp && !actions.menuOpen()) actions.onKey('KeyF');
     pad.lamp = pressed(3);
+    // X: the logbook, and out of it
+    if (pressed(2) && !pad.log) actions.onKey('KeyJ');
+    pad.log = pressed(2);
     if (actions.menuOpen()) {
       pad.forward = pad.right = pad.up = pad.turnX = pad.turnY = 0;
       pad.fast = false;

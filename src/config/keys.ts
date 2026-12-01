@@ -19,6 +19,7 @@ export const ACTIONS: Readonly<Record<string, string>> = {
   KeyC: 'the classic glide',
   KeyL: 'a link to the view',
   KeyT: 'the tour',
+  KeyJ: 'the logbook',
   KeyP: 'photo mode',
   KeyZ: 'running the moment back',
   KeyX: 'running the moment on',

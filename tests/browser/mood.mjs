@@ -1,7 +1,7 @@
 // Moods: the same world in another light. That picking one in the menu is remembered and takes effect in place
 // (the page does not start over, and the swimmer stays where they are), that dusk and moonlight look as they are
 // meant to against noon, that a light changed to gives the very picture a page started in it does, and that the
-// shaders compile in each.
+// shaders compile in each. And the glow: sparks where the water is stirred, by moonlight and not at noon.
 import path from 'node:path';
 import { check, finish, launch, need, root, serve } from './lib.mjs';
 
@@ -216,6 +216,93 @@ try {
     await chrome.page.evaluate(() => document.body.className.startsWith('playing')),
     'and Resume goes back into the water',
   );
+
+  // ---- the glow: by moonlight the water lights up where it is stirred; at noon not a spark is let go or drawn
+  const wait = (ms) => chrome.page.waitForTimeout(ms);
+  const sparks = () => chrome.page.evaluate(() => window.__hollowtide.sparks());
+  const inLight = async (button, name) => {
+    await chrome.page.keyboard.press('Escape');
+    await chrome.page.waitForFunction(() => document.body.className === 'menu', null, { timeout: 5000 });
+    await pick(chrome, button, name);
+    await wait(350);
+    await chrome.page.keyboard.press('Escape');
+    await chrome.page.waitForFunction(() => document.body.className.startsWith('playing'), null, { timeout: 5000 });
+    await wait(300);
+  };
+  const swim = async (ms) => {
+    await chrome.page.keyboard.down('KeyW');
+    await wait(ms);
+    await chrome.page.keyboard.up('KeyW');
+    await wait(200);
+  };
+  /** the picture of the moment, with the sparks and without: how many pixels they change, and what colour they add */
+  const sparksIn = (pose) =>
+    chrome.page.evaluate(async (pose) => {
+      const h = window.__hollowtide;
+      const pixels = async (png) => {
+        const bitmap = await createImageBitmap(await (await fetch(png)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      };
+      const withThem = h.harness.capture(pose, h.moment).png;
+      h.harness.skipDraws('sparks');
+      const without = h.harness.capture(pose, h.moment).png;
+      h.harness.skipDraws();
+      const [a, b] = [await pixels(withThem), await pixels(without)];
+      let changed = 0;
+      const added = [0, 0, 0];
+      for (let i = 0; i < a.length; i += 4) {
+        const d = [a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]];
+        if (d[0] + d[1] + d[2] > 12) {
+          changed++;
+          for (let c = 0; c < 3; c++) added[c] += d[c];
+        }
+      }
+      return { same: withThem === without, changed, added: added.map((v) => v / Math.max(1, changed)) };
+    }, pose);
+  await inLight(3, 'moon');
+  const before = await sparks();
+  await swim(1600);
+  const after = await sparks();
+  check(
+    after.byHand - before.byHand > 40 && after.all - before.all > 150 && after.drawn,
+    `by moonlight a second and a half of swimming lets ${after.all - before.all} sparks go, ${after.byHand - before.byHand} of them off the hands`,
+  );
+  const open = [0, -20, 10, 0, -20, 0];
+  await chrome.page.evaluate((pose) => window.__hollowtide.harness.go(...pose), open);
+  await wait(3200); // (what the swimming stirred has burnt out)
+  await chrome.page.evaluate(() => window.__hollowtide.stir(0, -20, 6, 300));
+  await wait(200);
+  await chrome.page.evaluate(() => (window.__hollowtide.paused = true));
+  const lit = await sparksIn(open);
+  check(
+    lit.changed > 800 && lit.added[2] > lit.added[0] * 2 && lit.added[1] > lit.added[0] * 1.5,
+    `three hundred sparks four metres ahead light ${lit.changed} pixels, blue-green (they add ${say(lit.added)})`,
+  );
+  await chrome.page.evaluate(() => (window.__hollowtide.paused = false));
+  await wait(3600);
+  await chrome.page.evaluate(() => (window.__hollowtide.paused = true));
+  const burnt = await sparksIn(open);
+  check(
+    burnt.changed < lit.changed / 20,
+    `and three and a half seconds later they have burnt out (${burnt.changed} pixels: what else is passing)`,
+  );
+  await chrome.page.evaluate(() => (window.__hollowtide.paused = false));
+  await inLight(1, 'noon');
+  await wait(3000);
+  const atNoon = await sparks();
+  await swim(1300);
+  await chrome.page.evaluate(() => (window.__hollowtide.paused = true));
+  const day = await sparksIn(open);
+  const afterNoon = await sparks();
+  await chrome.page.evaluate(() => (window.__hollowtide.paused = false));
+  check(
+    afterNoon.all === atNoon.all && !afterNoon.drawn && day.same,
+    'at noon swimming lets none go, none are drawn, and the picture is the same to the bit with them left out',
+  );
+
   const errors = await chrome.page.evaluate(() => window.__hollowtide.harness.gpuErrors());
   check(
     errors.length === 0,

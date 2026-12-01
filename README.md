@@ -36,7 +36,7 @@ checked. The pictures here are frames of the page itself (`npm run shots:readme`
 
 Any of `W A S D` dives from the home view; then `W A S D` swim, `Q` / `E` down / up (`Space` is up as well),
 `Shift` brings up the scooter and rides it, the mouse or the arrow keys look around, `1`–`6` go to the six
-viewpoints, `P` photo mode (`Enter` saves a picture), `T` a guided tour, `F` the lamp, `L` a link to the view,
+viewpoints, `P` photo mode (`Enter` saves a picture), `T` a guided tour, `F` the lamp, `J` the logbook, `L` a link to the view,
 `Esc` opens the panel and closes it again, `M` mute, `H` stats, `C` switches between swimming with a body and
 the original's steady glide. A first dive is told the few that matter, a line at a time, once the eyes are open;
 the panel has the whole list.
@@ -53,7 +53,7 @@ not laid out as QWERTY, and in Chrome and Edge the caps show what that keyboard 
   along the bottom, the right way up, says to turn the phone; the pause panel is laid out to fit either way,
   with rows a finger can hit. (Tried in Chrome's emulation of a phone, and on a real one.)
 - **Gamepad:** left stick swims, right stick looks, the bumpers go down and up, the right trigger is the scooter,
-  `A` or `Start` dives, pauses and resumes, `Y` is the lamp. In the panel the d-pad or the left stick goes from
+  `A` or `Start` dives, pauses and resumes, `Y` is the lamp, `X` the logbook. In the panel the d-pad or the left stick goes from
   one control to the next and moves the sliders, `A` presses, `B` closes the panel.
 - **Keyboard alone:** everything is a button or a slider that `Tab` reaches, with its state said to whatever
   reads the page aloud; `Esc` opens and closes the panel.
@@ -83,6 +83,14 @@ that row cannot be pressed then.)
 **Resolution** is whose the pixel count is. Auto: the page's, given up where the machine is short and taken
 back where it is not. Half or full: yours, held whatever it costs, and then only the draw distance is traded.
 On a phone the last two are left to the page.
+
+**The logbook** (`J`, or its button in the panel) is what there is to find here: sixteen sights, of which eight
+are places, five are animals and three are harder to name. A sight goes into the book when you have swum to it
+(a place) or had it in front of you from near by (an animal): a card comes down with a picture of that moment,
+its name and a line about it. Nothing is found from a viewpoint key or on the tour, which only show where
+things are. The book has a card for each sight: yours with the picture, the light and the depth you found it
+in, the rest with a hint. A photograph saved in photo mode with a sight in it becomes that sight's picture, so
+the book ends up holding your best ones. It is kept in this browser, and can be emptied.
 
 **Photo mode** (`P`) stops the moment, clears the screen of everything but the world, and lets you still move
 to frame it; `Z` runs the moment back and `X` runs it on while held, to have the manta where you want it;
@@ -116,7 +124,7 @@ A fresh clone can run all of that. The other scripts, and what each needs first:
 | Script | What it does | Needs |
 |---|---|---|
 | `node tests/browser/boot.mjs` | The quickest test in a browser: both builds start and draw. About 15 s | `npm run build && npm run build:harness` |
-| `node tests/browser/shell.mjs` (and `panel`, `body`, `life`, `mood`, `touch`) | Loading, keys, settings, photo mode and tour; the panel, its hints and a gamepad in it; the swimmer; turtles, jellyfish and fish; the three lights; a touchscreen | `npm run build:harness` |
+| `node tests/browser/shell.mjs` (and `panel`, `log`, `body`, `life`, `mood`, `touch`) | Loading, keys, settings, photo mode and tour; the panel, its hints and a gamepad in it; the logbook and what is found how; the swimmer; turtles, jellyfish and fish; the three lights; a touchscreen | `npm run build:harness` |
 | `npm run test:browser` | All of the browser tests: the ones above, and frames, checksums and swimming compared with the original. About twenty minutes, a Chrome window in view throughout | The original's data: `npm run ref:capture` and `npm run ref:dump` at each detail level (see the reference rig) |
 | `npm run test:safari` | The build starts from `file://` in Safari and draws (Safari is left open on the test page) | macOS |
 | `npm run shots:readme` | The pictures in this file | Nothing more |
@@ -195,6 +203,38 @@ at 2560×1440, marched at half the picture's size each way. Above 1920×1080 the
 (they are blurred afterwards in any case): 3 to 5 % off the frame, and a difference that shows only when the two
 pictures are subtracted. Two things that did not survive being measured are in `PLAN.md`: fewer shadow taps for
 distant rock (slower, not faster), and a cheaper water texture (it costs nothing as it is).
+
+### Something to find
+
+By version 1.3 the world was well equipped and had no reason to be explored past the first few minutes. The
+logbook gives it one without turning it into a game: no score, no timer, nothing that can be failed.
+
+- **What counts as seeing.** A place is found within a few metres of it, which none of the six viewpoints is.
+  An animal has to be near, within some 34 degrees of straight ahead, and unhidden: the page marches from the
+  eye to the animal through the same field the swimmer collides with, and a turtle behind a rock is not seen.
+  Half a second of that puts it in the book.
+- **Where the animals are.** They are not simulated: each one's place is a closed-form function of time in its
+  vertex shader. For the book the same functions exist once more in TypeScript (`src/life/whereabouts.ts`),
+  a unit test holds every number equal to the shader's, and a browser test points the camera at where the page
+  thinks a turtle, a manta and a jellyfish are and checks that the picture changes there when they are left out.
+- **The picture** is the frame the sight was found in, copied at thumbnail size as it is drawn; sixteen of them
+  come to about a third of a megabyte in `localStorage`. Where there is no room for them, the book is kept
+  without.
+
+### The glow
+
+By moonlight the water lights up where it is stirred, as a warm sea does on a dark night. Sparks are let go
+round the way the swimmer is going (the faster the more: on the scooter it is a tunnel of them), off the hands
+on the pull of a stroke, off the fins, out of the scooter's wash, and off the turtles, the mantas and the
+schools of fish within sight, each of which goes about in a trail of its own.
+
+- A spark is not simulated either. It is eight numbers: where and when it began, the way the water there was
+  going, and one of its own; the vertex shader has it drift to a stop, flash and die away within two and a half
+  seconds. The page only ever writes the new ones into a ring of 4,096, and draws nothing once the last has
+  burnt out.
+- They are scaled by how much living things shine in the light that is on (`MOOD_GLOW`): all of it by moonlight,
+  an eighth at dusk, nothing at noon, when none is let go and a frame is what it was to the bit.
+- They run on the scene's time, so a photograph's moment holds them still, and running it back unlights them.
 
 ### The opening
 

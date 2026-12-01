@@ -33,7 +33,7 @@ import { createBodyState, poseBody, stepBody, strokePull } from '../body/rig';
 import { createNote } from '../ui/note';
 import { FAITHFUL, TUNED } from '../config/tuning';
 import { placeJellies } from '../world/jellies';
-import { placeTurtles } from '../life/turtle';
+import { LOOP_RISE, LOOP_SQUASH, placeTurtles } from '../life/turtle';
 import { viewFromHash, viewToHash } from '../camera/share';
 import { moodNamed } from '../config/mood';
 import { setShaderMood } from '../gpu/shader';
@@ -52,6 +52,7 @@ import {
   LINK_COPIED,
   LINK_IN_BAR,
   LOADING,
+  cap,
   nameKeysBy,
   PAD_KEYS,
   PAD_PANEL,
@@ -62,6 +63,11 @@ import {
   tourHint,
 } from './lines';
 import { createPhoto, type Photo } from './photo';
+import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer } from '../life/glow';
+import { loadBook, saveBook } from '../log/book';
+import { createSpotter, SEEN, SIGHTS, type Sight, type Waters } from '../log/sights';
+import { createLogbook } from '../ui/logbook';
+import { mantaAt, schoolAt, schoolsOf, turtleAt, type School } from '../life/whereabouts';
 
 export interface BootReport {
   adapter: string;
@@ -91,6 +97,14 @@ declare global {
       paused?: boolean;
       /** harness builds: how many of the swimmer's own bubbles are in the water */
       ownBubbles?: () => number;
+      /** harness builds: where the first turtle, manta, school of fish and jellyfish are at this moment */
+      life?: () => Record<string, number[] | null>;
+      /** harness builds: takes a sight out of the logbook again */
+      unlog?: (id: string) => void;
+      /** harness builds: the glow's sparks so far, the swimmer's own among them, and whether any are being drawn */
+      sparks?: () => { all: number; byHand: number; drawn: boolean };
+      /** harness builds: lets a number of sparks go round a point */
+      stir?: (x: number, y: number, z: number, count: number) => void;
     };
   }
 }
@@ -104,6 +118,8 @@ const EVEN_ABOVE = 14.5;
 const EVEN_BELOW = 11.5;
 /** Where the swimmer's place is kept while the page starts over (for this tab only, and read once). */
 const RESUME = 'hollowtide-resume';
+/** Seconds of a dive before anything is looked for (the eyes take that long to open). */
+const EYES_OPEN = 2.8;
 /** Seconds after the dive at which the first of the first dive's lines comes up, and from one line to the next. */
 const HINT_AT = 3;
 const HINT_EVERY = 5.5;
@@ -247,6 +263,10 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
   let hush: () => void = () => undefined;
   /** stops waiting for a key that was being chosen in the panel */
   let unbind: () => void = () => undefined;
+  /** notes that the swimmer has been in the water in the light that is on (for the logbook) */
+  let lit: () => void = () => undefined;
+  /** opens the logbook, or closes it */
+  let toggleLog: () => void = () => undefined;
 
   try {
     menu.progress('Diving…', 0.02);
@@ -319,6 +339,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           await renderer.relight();
           lightUp();
           hook.light = mood.name;
+          if (dived) lit();
           menu.fade();
           settle(dynres);
         })
@@ -343,6 +364,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
 
     let collision: CollisionField | null = null;
     let collisionReady: Promise<void> | null = null;
+    let mantas: Float32Array | null = null;
+    let schools: School[] = [];
     let viewpoints: number[][] = [];
     if (source === 'reference') {
       menu.progress('Loading the reference world…', 0.5);
@@ -350,6 +373,9 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     } else if (making) {
       const made = await making;
       const kelp = made.world.kelp; // (kept: it is not sent to the GPU)
+      // (and where the mantas and the schools of fish are, which the logbook looks for)
+      mantas = made.world.mantas.slice();
+      schools = schoolsOf(made.world.fish);
       if (harness) harness.fishSample = made.world.fish.slice(0, 8 * 400);
       await renderer.setWorld(made.world);
       performance.mark('hollowtide:uploaded');
@@ -385,6 +411,9 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     const swimmer = createSwimmer();
     let body = createBodyState();
     let breath = createBreath();
+    const glow = createGlow();
+    /** where the swimmer was a frame ago */
+    const was = [0, 0, 0];
     const drive: Drive = { gain: 1, jet: false };
     if (__HARNESS__) {
       hook.ownBubbles = () => {
@@ -398,6 +427,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let homeClock = 0;
     // ---- a swimmer who was in the water when the page started over comes back where they were
     let dived = false;
+    /** the scene time of the last dive */
+    let wokeAt = 0;
     let kept: ReturnType<typeof viewFromHash> = null;
     let keptLamp: boolean | null = null;
     let keptStats = false;
@@ -425,6 +456,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     };
     wake = () => {
       dived = true;
+      wokeAt = time;
+      lit();
       // still, at the first viewpoint, arms down; or where a link to a view says, if this page was opened by
       // one; or where the swimmer was (a place they had swum to: it is not asked whether it is in the rock)
       goTo(0);
@@ -460,6 +493,114 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     if (keptStats) hud.toggle();
     const note = createNote(document.getElementById('note')!);
     hush = note.clear;
+    // ---- the logbook (log/sights.ts has what there is to find, and how each is seen)
+    const book = loadBook();
+    const spot = createSpotter();
+    const logbook = createLogbook(book, () => {
+      book.found = {};
+      book.lights = [mood.name];
+      saveBook(book);
+      logbook.show();
+    });
+    logbook.count();
+    const waters: Waters = {
+      camera: renderer.camera,
+      time: 0,
+      field: null,
+      turtles: null,
+      mantas: null,
+      jellies: null,
+      schools: [],
+      whale: null,
+      sparks: 0,
+      lights: 0,
+      reach: 1,
+    };
+    /** Brings what the logbook knows of the water up to the moment. */
+    const look = (reach: number) => {
+      Object.assign(waters, { time, field: collision, turtles: renderer.turtles, jellies: renderer.jellies });
+      Object.assign(waters, { mantas, schools, lights: book.lights.length, reach });
+    };
+    /**
+     * Sights are for a swimmer in the water, swimming: not the home view, not the tour, and not in the first
+     * moments of a dive, while the eyes are still opening.
+     */
+    const sighting = () => dived && !menu.open && tour < 0 && time - wokeAt > EYES_OPEN;
+    /** the swimmer has been in the water in the light that is on now */
+    lit = () => {
+      if (book.lights.includes(mood.name)) return;
+      book.lights.push(mood.name);
+      saveBook(book);
+    };
+    /** a small picture of the frame that has just been drawn: what the eye had in the middle of it */
+    const thumb = document.createElement('canvas');
+    [thumb.width, thumb.height] = [384, 216];
+    const snap = () => {
+      const [w, h] = [canvas.width, canvas.height];
+      const [sw, sh] = w * 9 > h * 16 ? [(h * 16) / 9, h] : [w, (w * 9) / 16];
+      thumb.getContext('2d')!.drawImage(canvas, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 384, 216);
+      return thumb.toDataURL('image/jpeg', 0.72);
+    };
+    /**
+     * A sight goes into the book, with a picture of the frame just drawn (call it straight after a frame). Found
+     * for the first time, it is said: a card, two notes, and with the very first how the book is opened.
+     */
+    const log = (sight: Sight, say = true) => {
+      const before = book.found[sight.id];
+      const picture = snap();
+      book.found[sight.id] = before
+        ? { ...before, picture }
+        : { at: Date.now(), light: mood.name, depth: -renderer.camera.y, picture };
+      saveBook(book);
+      logbook.count();
+      if (before || !say) return;
+      const count = SIGHTS.filter((each) => book.found[each.id]).length;
+      const how = coarse() ? 'the logbook is in the panel' : `${cap('KeyJ')} opens the logbook`;
+      logbook.announce(sight, picture, count === 1 ? how : '');
+      if (count === SIGHTS.length)
+        logbook.say('The logbook is full', 'There is nothing here you have not seen. It is worth another look.');
+      sound!.found();
+    };
+    /** The book, from the water or from the panel, and back to where it was opened from. */
+    let logFromWater = false;
+    toggleLog = () => {
+      if (logbook.shown) {
+        logbook.hide();
+        if (logFromWater) menu.press();
+        return;
+      }
+      logFromWater = !menu.paused;
+      if (logFromWater) {
+        document.exitPointerLock?.();
+        menu.show(true);
+      }
+      if (menu.paused) logbook.show();
+    };
+    document.getElementById('open-log')!.onclick = () => {
+      logFromWater = false;
+      logbook.show();
+    };
+    document.getElementById('log-back')!.onclick = () => logbook.hide();
+    if (__HARNESS__) {
+      let stirred = 0;
+      hook.sparks = () => ({ all: stirred + glow.next, byHand: glow.byHand, drawn: renderer.sparks });
+      hook.stir = (x, y, z, count) => {
+        stirred += count;
+        stir(glow, 99, time, 1, count, x, y, z, 0.6, 0.2, Math.random);
+      };
+      hook.unlog = (id) => {
+        delete book.found[id];
+        saveBook(book);
+        logbook.count();
+      };
+      hook.life = () => ({
+        turtle: renderer.turtles && turtleAt(renderer.turtles, 0, time, LOOP_RISE, LOOP_SQUASH, []),
+        manta: mantas && mantaAt(mantas, 0, time, []),
+        school: schools[0] ? schoolAt(schools[0], time, 0, []) : null,
+        jelly: renderer.jellies && [...renderer.jellies.slice(0, 3)],
+      });
+    }
+
     // ---- keys can be chosen: the caps in the panel's list are buttons (ui/rebind.ts)
     const rebind = bindKeys(settings.keys, note, () => saveSettings(settings, fullPixels()));
     unbind = rebind.cancel;
@@ -488,7 +629,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           saveSettings(settings, fullPixels());
           menu.sync();
           note(settings.classic ? classicOn() : classicOff());
-        } else if (photo!.key(code)) return;
+        } else if (code === 'KeyJ') toggleLog();
+        else if (photo!.key(code)) return;
         else if (code === 'KeyT') setTour(tour < 0);
         else if (code === 'Escape') {
           // The panel (which ends photo mode and the tour), and out of it again. Not within a fifth of a second
@@ -566,6 +708,14 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         lightUp();
       },
       resized: () => settle(dynres),
+      // what a photograph has of a sight goes into the logbook: its picture there is the last one taken of it
+      taken() {
+        if (!sighting()) return '';
+        look(1.8);
+        const kept = SIGHTS.filter((sight) => SEEN[sight.id]!(waters));
+        for (const sight of kept) log(sight, !book.found[sight.id]);
+        return kept.length ? ` · in the logbook: ${kept.map((sight) => sight.name.toLowerCase()).join(', ')}` : '';
+      },
     }));
 
     // ---- the tour: the camera flies the scripted flight; any swimming key takes over where it has got to
@@ -626,6 +776,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     /** the GPU time of a frame, smoothed; and whether frames are being paced at half the screen's rate */
     let gpuUsual = 0;
     let evenly = false;
+    /** seconds since the water was last looked over for sights */
+    let sinceLook = 0;
     const frame = (now: number) => {
       requestAnimationFrame(frame);
       // behind the pause panel the world is a blur: every second frame is enough, and a laptop runs cooler for it.
@@ -714,6 +866,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       aimLamp(renderer.scene.lampData, camera, lampLevel * lampLevel, settings.classic ? 0 : body.equip);
       // the swimmer breathes: bubbles past the mask, faster when working
       const breathing = !menu.open && !settings.classic && !shots.on && tour < 0;
+      const lens = TAN_HALF_FOV * camera.wide;
       stepBreath(breath, camera, time, shots.on ? 0 : dt, body.swim * (1 - body.equip), breathing, Math.random);
       if (breathing) {
         // and the hands churn the water on each pull
@@ -726,10 +879,34 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           body.hands,
           body.swim * strokePull(body.phase) * free,
           body.scull * (1 - body.swim) * free,
-          TAN_HALF_FOV * camera.wide,
+          lens,
           Math.random,
         );
       }
+      // the glow: where there is any (by moonlight, a trace at dusk), what moves the water lights it up
+      if (tuning.glow && mood.glow > 0) {
+        const still = shots.on ? 0 : dt;
+        const free = 1 - body.equip;
+        // (how fast the swimmer is going, by where they were a frame ago; a jump to a viewpoint is not swimming)
+        let speed = dt > 0 ? Math.hypot(camera.x - was[0]!, camera.y - was[1]!, camera.z - was[2]!) / dt : 0;
+        if (speed > 60) speed = 0;
+        if (dived && !menu.open && tour < 0) {
+          const [pull, scull] = [body.swim * strokePull(body.phase) * free, body.scull * (1 - body.swim) * free];
+          const hands = breathing ? body.hands : [];
+          const [kick, wash] = breathing ? [body.swim * free, body.throttle] : [0, 0];
+          stirSwimmer(glow, camera, time, still, hands, pull, scull, kick, wash, speed, lens, Math.random);
+        }
+        if (dived) stirLife(glow, camera, time, still, renderer.turtles, mantas, schools, Math.random);
+        if (glow.fresh) {
+          renderer.setSparks(glow.data, glow.next, glow.fresh);
+          glow.fresh = 0;
+        }
+        // (the hands' own sparks are what the logbook counts, and only by moonlight)
+        if (mood.glow >= 1) waters.sparks = glow.byHand;
+        else glow.byHand = 0;
+      }
+      renderer.sparks = tuning.glow && mood.glow > 0 && time - glow.latest < SPARK_LIFE + 0.5;
+      [was[0], was[1], was[2]] = [camera.x, camera.y, camera.z];
       if (breath.dirty) {
         renderer.setOwnBubbles(breath.data);
         breath.dirty = false;
@@ -739,7 +916,18 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         sound!.exhale();
       }
       shots.frame(time);
+      // what there is to find: looked for a few times a second, and put in the book with the frame it was seen in
+      sinceLook += dt;
+      let seen: Sight[] = [];
+      if (sinceLook > 0.1) {
+        if (sighting()) {
+          look(1);
+          seen = spot(waters, sinceLook, (id) => id in book.found);
+        }
+        sinceLook = 0;
+      }
       renderer.render(time);
+      for (const sight of seen) log(sight);
       camera.y = y;
       camera.pitch = pitch;
       camera.wide = 1;

@@ -25,6 +25,7 @@ import {
   type WorldBuffers,
 } from '../world';
 import { BREATH_BUBBLES } from '../../body/breath';
+import { SPARKS } from '../../life/glow';
 
 /** How far each thing is drawn, in metres from the camera to the nearest edge of its cell (see also Tuning). */
 const TERRAIN_DISTANCE = 240;
@@ -70,6 +71,12 @@ export interface ScenePass {
   encode(pass: GPURenderPassEncoder, world: WorldBuffers, view: CullView): void;
   /** The swimmer's own bubbles (body/breath.ts: BREATH_BUBBLES of them, eight floats each), when they change. */
   setOwnBubbles(data: Float32Array): void;
+  /**
+   * The glow's sparks (life/glow.ts: a ring of SPARKS, eight floats each): the `fresh` ones that end just before
+   * place `next` are sent. From then on the ring is drawn, until `sparks` is set to false.
+   */
+  setSparks(data: Float32Array, next: number, fresh: number): void;
+  sparks: boolean;
   /**
    * Makes the shaders again, in the light now set (gpu/shader.ts). Resolves when they are ready with a function
    * that puts them to use: the renderer calls those of all its passes together, so that no frame is drawn half
@@ -170,6 +177,7 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
         vertexConstants: { OWN: 1 },
         constants: { OWN: 1 },
       }),
+      pipeline('sparks', spritesModule, 'sparkVertex', 'sparkFragment', { ...sprite, blend: ADDITIVE }),
     ]);
   };
   let [
@@ -187,6 +195,7 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
     glints,
     snow,
     ownBubbles,
+    sparks,
   ] = await build();
 
   const ownBuffer = device.createBuffer({
@@ -194,7 +203,28 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
     size: BREATH_BUBBLES * 32,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
+  const sparkBuffer = device.createBuffer({
+    label: 'sparks',
+    size: SPARKS * 32,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  /** the ring of sparks has something in it to draw */
+  let alight = false;
   return {
+    get sparks() {
+      return alight;
+    },
+    set sparks(on) {
+      alight = on;
+    },
+    setSparks(data, next, fresh) {
+      // the new ones are the last `fresh` places before `next`, round the ring: one stretch, or two
+      const first = (next - fresh + SPARKS) % SPARKS;
+      const count = Math.min(fresh, SPARKS - first);
+      gpu.queue.writeBuffer(sparkBuffer, first * 32, data, first * 8, count * 8);
+      if (count < fresh) gpu.queue.writeBuffer(sparkBuffer, 0, data, 0, (fresh - count) * 8);
+      alight = true;
+    },
     relight: async () => {
       const next = await build();
       return () =>
@@ -213,6 +243,7 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
           glints,
           snow,
           ownBubbles,
+          sparks,
         ] = next);
     },
     setOwnBubbles: (data) => gpu.queue.writeBuffer(ownBuffer, 0, data),
@@ -334,6 +365,11 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
         pass.setPipeline(snow);
         pass.setVertexBuffer(0, world.snow.buffer);
         pass.draw(4, world.snow.count);
+      }
+      if (alight && !skipped('sparks')) {
+        pass.setPipeline(sparks);
+        pass.setVertexBuffer(0, sparkBuffer);
+        pass.draw(4, SPARKS);
       }
     },
   };

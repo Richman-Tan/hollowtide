@@ -59,6 +59,40 @@ fn bubbleFragment(v: SpriteVarying) -> @location(0) vec4f {
   return vec4f(min(max(c * alpha, vec3f(0.)), vec3f(20.)), alpha);
 }
 
+// The glow (life/glow.ts): a spark let go where the water was stirred. began: where, and when (scene time).
+// went: the way the water there was going, and a number of its own. It drifts to a stop, flashes and dies away;
+// what it gives is its own light, scaled by how much living things shine in this mood (none at noon).
+const SPARK_LIFE = 2.6;
+@vertex
+fn sparkVertex(@builtin(vertex_index) index: u32, @location(0) began: vec4f, @location(1) went: vec4f) -> SpriteVarying {
+  var o: SpriteVarying; let q = corner(index);
+  let age = frame.time - began.w; let own = went.w;
+  let life = SPARK_LIFE * (.3 + .7 * own);
+  // (in a moment that has been run back to before it began, or after it has burnt out, it is nowhere)
+  let lit = step(0., age) * step(age, life);
+  let p = began.xyz + went.xyz * (1. - exp(-2.4 * age)) / 2.4
+    + vec3f(sin(age * 3.1 + own * 40.), cos(age * 2.3 + own * 70.), sin(age * 2.7 + own * 23.)) * .014 * age;
+  let d = length(p - frame.camPos);
+  // (the quad is a bright point with a wide soft light round it: three times the point across)
+  let size = .014 + .03 * own * own;
+  // never smaller than a couple of pixels on screen; dimmed instead
+  let world = p + (frame.right * q.x + frame.up * q.y) * max(size, d * .0024) * lit;
+  o.clip = frame.viewProj * vec4f(world, 1.); o.uv = q; o.world = p;
+  // a flash, then a slow dying away, flickering
+  let flash = (1. - exp(-age * 45.)) * exp(-age / (life * .3)) * (.72 + .28 * sin(age * 33. + own * 90.));
+  o.data = vec4f(flash * min(1., size / (d * .0024)) * exp(-EXTINCTION.g * d) * smoothRamp(.12, .3, d), own, age / life, 0.);
+  return o;
+}
+
+@fragment
+fn sparkFragment(v: SpriteVarying) -> @location(0) vec4f {
+  let r = length(v.uv);
+  let point = smoothRamp(.36, 0., r); let around = smoothRamp(1., 0., r);
+  // blue-green: bluer as it flashes, greener as it dies
+  let c = mix(vec3f(.05, .5, 1.), vec3f(.04, .95, .72), v.data.z) * (11. + 9. * v.data.y);
+  return vec4f(c * (point * point + around * around * .3) * v.data.x * MOOD_GLOW * MOOD_GLOW, 0.);
+}
+
 // seed: a random point in a unit cube, and a random size in w
 @vertex
 fn snowVertex(@builtin(vertex_index) index: u32, @location(0) seed: vec4f) -> SpriteVarying {

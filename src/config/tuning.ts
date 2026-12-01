@@ -28,6 +28,8 @@ export interface Tuning {
   readonly coarseShafts: boolean;
   /** sea turtles swim their loops (the original has none) */
   readonly turtles: boolean;
+  /** by moonlight the water lights up where it is stirred (the original's does not) */
+  readonly glow: boolean;
   /** fish keep clear of the swimmer within this many metres, a school opening to let them through (0: they do not) */
   readonly fishPart: number;
 }
@@ -45,6 +47,7 @@ export const FAITHFUL: Tuning = {
   coarseShafts: false,
   jellies: false,
   turtles: false,
+  glow: false,
   fishPart: 0,
 };
 
@@ -61,5 +64,6 @@ export const TUNED: Tuning = {
   coarseShafts: true,
   jellies: true,
   turtles: true,
+  glow: true,
   fishPart: 3.6,
 };

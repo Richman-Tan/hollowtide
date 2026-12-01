@@ -197,6 +197,41 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
 #usual { padding: .3em .8em; background: none; box-shadow: inset 0 0 0 1px #7ff3ff; color: #e8fbff; }
 #usual[hidden] { display: none; }
 #touch-hint { display: none; }
+/* ---- the logbook: a page of the panel, a card for each sight; and the card that comes down when one is found */
+#log { display: none; width: 100%; gap: 1.2em; }
+.menu.log #log { display: grid; }
+.menu.log #menu { grid-template-columns: min(74em, 100%); }
+.log #actions, .log h1 { display: none; }
+#log header { display: flex; align-items: center; gap: .6em 1.4em; flex-wrap: wrap; }
+#log-back { margin-left: auto; font-size: .8em; }
+/* (the card that says a sight was found has nothing to say over the book, which shows it) */
+.menu #found { opacity: 0; }
+h2 { margin: 0; font: 200 2.4em/1 system-ui, sans-serif; letter-spacing: .3em; text-transform: uppercase; text-shadow: 0 0 .5em #7ff3ff99; }
+#log-count, figcaption small, #found small { font-size: .8em; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #7ff3ff; }
+#sights { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr)); gap: .9em; }
+figure { margin: 0; overflow: hidden; border-radius: .7em; background: #03131cb3; text-align: left; }
+figure img, figure i { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+/* a sight still to be found: an empty place in the album, with a hint under it */
+.sought { background: #03131c66; box-shadow: inset 0 0 0 1px #7ff3ff40; }
+figure i { display: grid; place-items: center; font: 200 3em system-ui, sans-serif; color: #7ff3ff59; }
+figcaption { display: grid; gap: .3em; padding: .7em .9em .9em; font-size: .8em; }
+figcaption b { letter-spacing: .12em; text-transform: uppercase; }
+figcaption span { font-weight: 500; }
+figcaption small { font-size: 1em; }
+.sought span { font-style: italic; opacity: .8; }
+#log footer { display: flex; justify-content: center; gap: 1em; flex-wrap: wrap; font-size: .8em; }
+#log-new { background: none; box-shadow: inset 0 0 0 1px #7ff3ff; color: #e8fbff; }
+#found {
+  position: absolute; top: 3.5vh; left: 50%; display: flex; align-items: center; gap: 1.1em; width: max-content; max-width: 94%;
+  padding: .7em 1.4em .7em .7em; border-radius: .9em; background: #03131ce0; box-shadow: 0 0 0 1px #7ff3ff59, 0 .6em 2.4em #000a;
+  text-align: left; opacity: 0; transform: translate(-50%, -1.5em); transition: opacity .8s, transform .8s; pointer-events: none;
+}
+#found.on { opacity: 1; transform: translate(-50%, 0); }
+#found img { width: 10.5em; aspect-ratio: 16 / 9; border-radius: .5em; object-fit: cover; }
+#found img[hidden] { display: none; }
+#found p { display: grid; gap: .25em; padding-left: .3em; }
+#found b { font: 200 1.6em/1.15 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+#found span { max-width: 27em; font-size: .85em; font-weight: 500; }
 @media (pointer: coarse) { #keys, #rate, #pixels { display: none; } }
 @media (pointer: coarse) { .menu #touch-hint { display: block; } }
 
@@ -271,7 +306,7 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
     <button id=dive><i><b data-k=KeyW>W</b><b data-k=KeyA>A</b><b data-k=KeyS>S</b><b data-k=KeyD>D</b></i><span id=press>to dive</span><span id=tap>Tap to dive</span></button>
     <p id=detail class=choice><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
     <p id=light class=choice><span>Light</span><button>Noon</button><button>Dusk</button><button>Moonlit</button></p>
-    <p id=extras class=choice><span>Take</span><button id=tour>A tour</button><button id=photo>A photo</button></p>
+    <p id=extras class=choice><button id=tour>A tour</button><button id=photo>A photo</button><button id=open-log>Logbook</button></p>
     <div id=settings>
       <label><span>Look speed</span><input id=look type=range min=0.3 max=2.5 step=0.1></label>
       <label><span>Field of view</span><input id=fov type=range min=0.85 max=1.2 step=0.025></label>
@@ -290,6 +325,7 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
         <i><button data-k=KeyM>M</button></i>Mute
         <i><button data-k=KeyH>H</button></i>Stats
         <i><button data-k=KeyF>F</button></i>Lamp
+        <i><button data-k=KeyJ>J</button></i>Logbook
       </p>
       <p>
         <i><button data-k=KeyC>C</button></i>Classic glide
@@ -311,7 +347,13 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
     </div>
     <p id=touch-hint>Hold to swim forward · slide to steer · second finger for the scooter</p>
   </div>
+  <div id=log>
+    <header><h2>Logbook</h2><p id=log-count></p><button id=log-back>Back to the panel</button></header>
+    <div id=sights></div>
+    <footer><button id=log-new>Start a new logbook</button></footer>
+  </div>
 </div>
+<div id=found role=status><img id=found-picture alt=""><p><small id=found-count></small><b id=found-name></b><span id=found-line></span></p></div>
 <button id=lamp aria-label=Lamp aria-pressed=false>☼</button>
 <button id=mute aria-label=Sound aria-pressed=false>♪</button>
 <button id=open-menu aria-label=Menu>≡</button>

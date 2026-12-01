@@ -38,9 +38,14 @@ export interface PhotoNeeds {
   changed(): void;
   /** a picture has been saved, and the picture's size put back: what was being measured starts again */
   resized(): void;
+  /**
+   * A picture has just been drawn to be saved, and the canvas still holds it. What is returned is said after
+   * the line that says it was saved (the logbook says what it has kept of it).
+   */
+  taken(): string;
 }
 
-export function createPhoto({ renderer, canvas, note, bound, fullPixels, changed, resized }: PhotoNeeds): Photo {
+export function createPhoto({ renderer, canvas, note, bound, fullPixels, changed, resized, taken }: PhotoNeeds): Photo {
   let on = false;
   let stops = 0;
   /** a picture has been asked for: it is taken before the next frame */
@@ -107,6 +112,7 @@ export function createPhoto({ renderer, canvas, note, bound, fullPixels, changed
     renderer.resize();
     renderer.render(time);
     const [width, height] = [renderer.targets.width, renderer.targets.height];
+    const also = taken();
     canvas.toBlob((blob) => {
       if (!blob) return note('The picture could not be saved');
       const link = document.createElement('a');
@@ -116,7 +122,7 @@ export function createPhoto({ renderer, canvas, note, bound, fullPixels, changed
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       // (what is saved is the world alone: the line and the buttons are the page's, not the picture's. The
       // line goes after a moment, as every line does that says what a key has done)
-      note(`Saved, ${width} × ${height}, the world alone`);
+      note(`Saved, ${width} × ${height}, the world alone${also}`);
     }, 'image/png');
     renderer.supersample = 1;
     renderer.pixelBudget = budget;
