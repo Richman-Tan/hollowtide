@@ -29,7 +29,7 @@ export interface TurtleMesh {
 }
 
 /** Distance to an ellipsoid with radii r about c, to first order (exact on the surface, good near it). */
-function ellipsoid(x: number, y: number, z: number, c: readonly number[], r: readonly number[]): number {
+export function ellipsoid(x: number, y: number, z: number, c: readonly number[], r: readonly number[]): number {
   const [px, py, pz] = [x - c[0]!, y - c[1]!, z - c[2]!];
   const k0 = Math.hypot(px / r[0]!, py / r[1]!, pz / r[2]!);
   const k1 = Math.hypot(px / (r[0]! * r[0]!), py / (r[1]! * r[1]!), pz / (r[2]! * r[2]!));
@@ -144,7 +144,7 @@ const SQUARE = 6;
 const square = (x: number, z: number) => Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE);
 
 /** The kelp (x, foot y, z, height per column) sorted into squares. */
-function kelpSquares(kelp: Float32Array): Map<number, number[]> {
+export function kelpSquares(kelp: Float32Array): Map<number, number[]> {
   const squares = new Map<number, number[]>();
   for (let i = 0; i < kelp.length; i += 4) {
     const key = square(kelp[i]!, kelp[i + 2]!);
@@ -156,7 +156,14 @@ function kelpSquares(kelp: Float32Array): Map<number, number[]> {
 }
 
 /** Does a column of kelp stand within `reach` metres of a point, at that point's depth? */
-function inKelp(kelp: Float32Array, squares: Map<number, number[]>, x: number, y: number, z: number, reach: number) {
+export function inKelp(
+  kelp: Float32Array,
+  squares: Map<number, number[]>,
+  x: number,
+  y: number,
+  z: number,
+  reach: number,
+): boolean {
   for (let dx = -SQUARE; dx <= SQUARE; dx += SQUARE) {
     for (let dz = -SQUARE; dz <= SQUARE; dz += SQUARE) {
       for (const i of squares.get(square(x + dx, z + dz)) ?? []) {

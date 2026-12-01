@@ -29,6 +29,7 @@ import solid from '../../src/shaders/solid.wgsl';
 import sprites from '../../src/shaders/sprites.wgsl';
 import surface from '../../src/shaders/surface.wgsl';
 import water from '../../src/shaders/water.wgsl';
+import whale from '../../src/shaders/whale.wgsl';
 
 describe('minifyWgsl', () => {
   const cases: [string, string][] = [
@@ -150,6 +151,7 @@ describe('loadWgsl', () => {
       vertex: ['fullscreenVertex'],
       fragment: ['blurShafts'],
     },
+    whale: { source: whale, header: declarations(SceneGroup), vertex: ['whaleVertex'], fragment: ['whaleFragment'] },
     sprites: {
       source: sprites,
       header: declarations(SceneGroup),

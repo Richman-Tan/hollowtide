@@ -14,8 +14,9 @@ export interface Generated {
    * the world's own meshes and arrive when they are done.
    */
   body: Promise<BodyMeshes>;
-  /** the turtle's mesh, which comes with the body */
+  /** the turtle's mesh, which comes with the body, and the whale's */
   turtle: Promise<TurtleMesh>;
+  whale: Promise<TurtleMesh>;
   /**
    * What the camera collides with. Nothing draws it, so the generator works it out after it has handed the
    * world over, and it arrives a moment later (about a tenth of a second).
@@ -105,6 +106,7 @@ export async function generateWorld(
   const collision = deferred<CollisionField>();
   const body = deferred<BodyMeshes>();
   const turtle = deferred<TurtleMesh>();
+  const whale = deferred<TurtleMesh>();
 
   // both workers start at once: one builds the meshes straight away, the other waits for the density field
   const workers = [createWorker(), createWorker()] as const;
@@ -122,6 +124,7 @@ export async function generateWorld(
     else if (result.type === 'body') {
       body.resolve(result.body);
       turtle.resolve(result.turtle);
+      whale.resolve(result.whale);
     } else if (result.type === 'world') grown.resolve(result.world);
     else collision.resolve(result.collision);
   };
@@ -152,6 +155,7 @@ export async function generateWorld(
     world: { ...rest, meshes, groundMap },
     body: body.promise,
     turtle: turtle.promise,
+    whale: whale.promise,
     collision: collision.promise,
   };
 }

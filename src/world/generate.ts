@@ -4,6 +4,7 @@
 // the ground map, which need nothing from the first. Nothing here touches the GPU or the page.
 import { buildBody } from '../body/meshes';
 import { buildTurtle } from '../life/turtle';
+import { buildWhale } from '../life/whale';
 import { clearancePoints } from '../camera/path';
 import type { Level } from '../config/quality';
 import { Random, seedBase } from '../math/random';
@@ -60,7 +61,8 @@ async function buildSetPieces(scope: WorkerScope, level: Level, checksums: boole
   // not part of the original's world and waits its turn the same way)
   const body = buildBody();
   const turtle = buildTurtle();
-  scope.postMessage({ type: 'body', body, turtle }, buffersOf([body, turtle]));
+  const whale = buildWhale();
+  scope.postMessage({ type: 'body', body, turtle, whale }, buffersOf([body, turtle, whale]));
   scope.postMessage({ type: 'done' }, []);
 }
 

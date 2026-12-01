@@ -63,7 +63,17 @@ import {
   tourHint,
 } from './lines';
 import { createPhoto, type Photo } from './photo';
-import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer } from '../life/glow';
+import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer, stirWhale } from '../life/glow';
+import {
+  chartPassage,
+  FIRST_AFTER,
+  inTheWay,
+  keepOut,
+  routeAt,
+  WHALE_FLOATS,
+  whaleAt,
+  type Passage,
+} from '../life/whale';
 import { loadBook, saveBook } from '../log/book';
 import { createSpotter, SEEN, SIGHTS, type Sight, type Waters } from '../log/sights';
 import { createLogbook } from '../ui/logbook';
@@ -105,6 +115,20 @@ declare global {
       sparks?: () => { all: number; byHand: number; drawn: boolean };
       /** harness builds: lets a number of sparks go round a point */
       stir?: (x: number, y: number, z: number, count: number) => void;
+      /**
+       * harness builds: where the whale is and how she heads, or null; given a number, first has her that many
+       * seconds into a passage (or, negative, that long before one)
+       */
+      whale?: (into?: number) => number[] | null;
+      /** harness builds: how long the whale's way through this world is, metres (0: there is none) */
+      passage?: () => number;
+      /**
+       * harness builds: what stands in the whale's way (life/whale.ts), or null if she has none; or, given a
+       * heading and which way round, in the way she would have on that heading
+       */
+      inTheWay?: (heading?: number, side?: number) => number[][] | null;
+      /** harness builds: the kelp, four floats a column (x, the foot's y, z, its height) */
+      kelp?: () => number[];
     };
   }
 }
@@ -366,6 +390,12 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let collisionReady: Promise<void> | null = null;
     let mantas: Float32Array | null = null;
     let schools: School[] = [];
+    /** the whale's way through this world, the scene time of the first dive (she comes a while after it) */
+    let passage: Passage | null = null;
+    /** (harness builds look at what is in her way: the kelp she was charted round) */
+    let keptKelp: Float32Array = new Float32Array(0);
+    let firstDived = Infinity;
+    const whales = new Float32Array(WHALE_FLOATS * 2);
     let viewpoints: number[][] = [];
     if (source === 'reference') {
       menu.progress('Loading the reference world…', 0.5);
@@ -382,7 +412,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       tell('stage', 'uploaded');
       // what the swimmer collides with follows a moment later: nothing on screen waits for it
       // and so do the swimmer's arms, which are not seen before the dive
-      collisionReady = Promise.all([made.collision, made.body, made.turtle]).then(async ([field, body, turtle]) => {
+      const sculpted = Promise.all([made.collision, made.body, made.turtle, made.whale]);
+      collisionReady = sculpted.then(async ([field, body, turtle, whale]) => {
         collision = field;
         renderer.setBody(body);
         // jellyfish and turtles go where there is open water, which the collision field knows. (Each of these
@@ -393,6 +424,13 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         const turtles = tuning.turtles ? placeTurtles(made.world.viewpoints, field, kelp) : null;
         await breathe();
         if (turtles) renderer.setTurtles(turtle, turtles);
+        await breathe();
+        // the whale's way through, if there is water for her all along it in this world
+        if (tuning.whale) {
+          renderer.setWhale(whale);
+          passage = chartPassage(field, kelp);
+          keptKelp = kelp;
+        }
         // (told last: tests take this as the sign that everything that lives here has been placed)
         if (harness) harness.collision = field;
       });
@@ -457,6 +495,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     wake = () => {
       dived = true;
       wokeAt = time;
+      if (firstDived === Infinity) firstDived = time;
       lit();
       // still, at the first viewpoint, arms down; or where a link to a view says, if this page was opened by
       // one; or where the swimmer was (a place they had swum to: it is not asked whether it is in the rock)
@@ -582,6 +621,20 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     };
     document.getElementById('log-back')!.onclick = () => logbook.hide();
     if (__HARNESS__) {
+      hook.passage = () => passage?.length ?? 0;
+      hook.inTheWay = (heading, side) =>
+        collision && (heading !== undefined || passage)
+          ? inTheWay(collision, keptKelp, heading === undefined ? passage! : routeAt(heading, side))
+          : null;
+      hook.kelp = () => [...keptKelp];
+      hook.whale = (into) => {
+        if (into !== undefined) firstDived = time - FIRST_AFTER - into;
+        // (and she is drawn there in the frames a test asks for while the loop stands)
+        const her =
+          passage && firstDived < Infinity ? whaleAt(passage, time - firstDived, time, renderer.camera, whales) : null;
+        renderer.whales = her && whales;
+        return her;
+      };
       let stirred = 0;
       hook.sparks = () => ({ all: stirred + glow.next, byHand: glow.byHand, drawn: renderer.sparks });
       hook.stir = (x, y, z, count) => {
@@ -841,6 +894,17 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         flyPoint(HOME_FROM + (there < HOME_SPAN ? there : HOME_SPAN * 2 - there), flight);
         lookAt(camera, flight[0]!, flight[1]!, flight[2]!, flight[3]!, flight[4]!, flight[5]!);
       } else stepSwimmer(camera, swimmer, intent, collision, dt, settings.classic || shots.on ? undefined : drive);
+      // the whale, while she is passing: where she and her calf are, how near, on which side; and she cannot be
+      // swum through
+      const her = passage && firstDived < Infinity ? whaleAt(passage, time - firstDived, time, camera, whales) : null;
+      renderer.whales = her && whales;
+      waters.whale = her;
+      if (her) {
+        if (dived && !menu.home && tour < 0) keepOut(camera, her);
+        const [hx, hy, hz] = [her[0]! - camera.x, her[1]! - camera.y, her[2]! - camera.z];
+        const away = Math.hypot(hx, hy, hz) || 1;
+        sound!.whale(Math.max(0, 1 - away / 120), (hx * camera.rx + hz * camera.rz) / away);
+      } else sound!.whale(0, 0);
       const turned = dt > 0 ? 1 / dt : 0;
       stepBody(
         body,
@@ -897,6 +961,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           stirSwimmer(glow, camera, time, still, hands, pull, scull, kick, wash, speed, lens, Math.random);
         }
         if (dived) stirLife(glow, camera, time, still, renderer.turtles, mantas, schools, Math.random);
+        if (her) stirWhale(glow, time, still, her, Math.random);
         if (glow.fresh) {
           renderer.setSparks(glow.data, glow.next, glow.fresh);
           glow.fresh = 0;

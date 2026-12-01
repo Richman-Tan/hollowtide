@@ -1,5 +1,6 @@
-// What lives here that the original does not have: jellyfish and turtles. That they are there in the shipped
-// tuning and not in the faithful one, that jellyfish only ever add light to the picture, that a turtle is where
+// What lives here that the original does not have: jellyfish, turtles, and now and then a whale. That they are
+// there in the shipped tuning and not in the faithful one, that the whale has a way through this world and is
+// drawn where the page thinks she is, that jellyfish only ever add light to the picture, that a turtle is where
 // its loop says it is, and that drawing them all costs next to nothing.
 import path from 'node:path';
 import { check, finish, launch, need, root, serve } from './lib.mjs';
@@ -19,9 +20,105 @@ for (const tuning of ['tuned', 'faithful']) {
     if (tuning === 'faithful') {
       const turtles = await chrome.page.evaluate(() => window.__hollowtide.harness.turtles().length / 8);
       check(count === 0 && turtles === 0, 'faithful: no jellyfish and no turtles (the original has none)');
+      const passage = await chrome.page.evaluate(() => window.__hollowtide.passage());
+      check(passage === 0, 'faithful: and no whale');
       continue;
     }
     check(count > 60, `tuned: ${count} jellyfish in the water`);
+
+    // ---- the whale: a way for her through this world, with no rock in it, no kelp where she circles, and little
+    // of it where she comes and goes under the surface
+    const way = await chrome.page.evaluate(() => {
+      const h = window.__hollowtide;
+      const found = h.inTheWay() ?? [];
+      return {
+        length: h.passage(),
+        rock: found.filter((each) => each[3] === 1).length,
+        deep: found.filter((each) => each[1] < -7).length,
+        kelp: found.length,
+      };
+    });
+    check(way.length > 400, `tuned: the whale has a way through, ${way.length} m of it`);
+    check(
+      way.rock === 0 && way.deep === 0 && way.kelp <= 8,
+      `no rock in it, no kelp where she circles, and ${way.kelp * 2} m past kelp under the surface, far from the hall`,
+    );
+    // at forty moments of a passage she is somewhere, heading somewhere, and down in the hall never near the rock
+    const along = await chrome.page.evaluate((seconds) => {
+      const h = window.__hollowtide;
+      let [nearest, lowest, bad, there] = [-99, 0, 0, 0];
+      for (let i = 0; i < 40; i++) {
+        const her = h.whale(1 + (i / 39) * (seconds - 2));
+        if (!her || her.some((v) => !Number.isFinite(v)) || Math.abs(Math.hypot(her[3], her[4], her[5]) - 1) > 1e-3) {
+          bad++;
+          continue;
+        }
+        there++;
+        lowest = Math.min(lowest, her[1]);
+        if (her[1] > -8) continue;
+        // her length along her heading, and her girth to each side, above and below
+        for (const k of [-5, 0, 5]) {
+          const [x, y, z] = [her[0] + her[3] * k, her[1] + her[4] * k, her[2] + her[5] * k];
+          for (const [dx, dy, dz] of [
+            [0, 0, 0],
+            [3, 0, 0],
+            [-3, 0, 0],
+            [0, 0, 3],
+            [0, 0, -3],
+            [0, 2, 0],
+            [0, -2, 0],
+          ])
+            nearest = Math.max(nearest, h.harness.rockAt(x + dx, y + dy, z + dz));
+        }
+      }
+      return { nearest, lowest, bad, there, before: h.whale(-5), after: h.whale(seconds + 5) };
+    }, way.length / 3);
+    check(
+      along.bad === 0 && along.there === 40 && along.before === null && along.after === null,
+      `she is there for the ${(way.length / 3).toFixed(0)} seconds of a passage, and not before or after`,
+    );
+    check(
+      along.nearest < -0.5 && along.lowest < -28,
+      `down in the hall (as deep as ${along.lowest.toFixed(0)} m) she keeps ${(-along.nearest).toFixed(1)} m and more of water round her`,
+    );
+    // she is drawn where the page says she is, and nowhere when she is not here
+    const drawn = await chrome.page.evaluate(async () => {
+      const h = window.__hollowtide;
+      const pixels = async (png) => {
+        const bitmap = await createImageBitmap(await (await fetch(png)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        const side = Math.floor(bitmap.height / 3);
+        return context.getImageData((bitmap.width - side) >> 1, side, side, side).data;
+      };
+      const changed = [];
+      for (const into of [50, 62, 73, 88]) {
+        const her = h.whale(into);
+        // from fifteen metres off her side, level with her
+        const pose = [her[0] - her[5] * 15, her[1], her[2] + her[3] * 15, her[0], her[1], her[2]];
+        const withHer = await pixels(h.harness.capture(pose, h.moment).png);
+        h.harness.skipDraws('whale');
+        const without = await pixels(h.harness.capture(pose, h.moment).png);
+        h.harness.skipDraws();
+        let n = 0;
+        for (let i = 0; i < withHer.length; i += 4)
+          if (Math.abs(withHer[i] - without[i]) + Math.abs(withHer[i + 1] - without[i + 1]) > 10) n++;
+        changed.push(n / (withHer.length / 4));
+      }
+      h.whale(-5);
+      const pose = [3, -30, 44, 3, -28, 28];
+      const gone = h.harness.capture(pose, h.moment).png;
+      h.harness.skipDraws('whale');
+      const same = gone === h.harness.capture(pose, h.moment).png;
+      h.harness.skipDraws();
+      return { changed, same };
+    });
+    check(
+      drawn.changed.every((share) => share > 0.25),
+      `from fifteen metres off her side she fills the middle of the picture, at four moments (${drawn.changed.map((share) => (share * 100).toFixed(0) + ' %').join(', ')})`,
+    );
+    check(drawn.same, 'and when she is not here the picture is the same to the bit with her left out');
 
     // ---- looking at the biggest of them, from each of four sides: drawn, and only ever adding light
     const seen = await chrome.page.evaluate(async () => {

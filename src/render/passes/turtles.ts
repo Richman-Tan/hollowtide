@@ -1,10 +1,12 @@
-// Sea turtles: one sculpted mesh, drawn once for each of a handful of instances (see shaders/turtle.wgsl).
+// Sculpted animals (the sea turtles, the whale): one mesh, drawn once for each of a handful of instances. Where
+// each is and how it moves is its shader's business (shaders/turtle.wgsl, shaders/whale.wgsl).
 import { BODY_VERTEX_BYTES } from '../../body/sculpt';
 import type { Quality } from '../../config/quality';
 import { DEPTH, HDR, type Gpu } from '../../gpu/context';
 import { shaderModule } from '../../gpu/shader';
 import type { TurtleMesh } from '../../life/turtle';
 import turtleSource from '../../shaders/turtle.wgsl';
+import whaleSource from '../../shaders/whale.wgsl';
 import { SceneGroup, type Scene } from '../scene';
 
 const VERTEX_LAYOUT: GPUVertexBufferLayout = {
@@ -15,18 +17,22 @@ const VERTEX_LAYOUT: GPUVertexBufferLayout = {
     { shaderLocation: 2, offset: 16, format: 'uint8x4' },
   ],
 };
-const INSTANCE_LAYOUT: GPUVertexBufferLayout = {
-  arrayStride: 32,
+/** An animal's own numbers: so many vec4f, from location 3 on. */
+const instanceLayout = (vectors: number): GPUVertexBufferLayout => ({
+  arrayStride: vectors * 16,
   stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 3, offset: 0, format: 'float32x4' },
-    { shaderLocation: 4, offset: 16, format: 'float32x4' },
-  ],
-};
+  attributes: Array.from({ length: vectors }, (_, i) => ({
+    shaderLocation: 3 + i,
+    offset: i * 16,
+    format: 'float32x4' as const,
+  })),
+});
 
 export interface Turtles {
-  /** The mesh, and where each turtle swims: eight floats each (life/turtle.ts). */
+  /** The mesh, and each animal's own numbers: eight floats a turtle (life/turtle.ts), twelve a whale. */
   set(mesh: TurtleMesh, instances: Float32Array): void;
+  /** The animals' numbers again, where they change (as many as were set). */
+  move(instances: Float32Array): void;
   /** Draws them into a scene pass the renderer has begun. */
   encode(pass: GPURenderPassEncoder): void;
   /**
@@ -37,17 +43,30 @@ export interface Turtles {
   relight(): Promise<() => void>;
 }
 
-export async function createTurtles(gpu: Gpu, scene: Scene, quality: Quality): Promise<Turtles> {
+export const createTurtles = (gpu: Gpu, scene: Scene, quality: Quality): Promise<Turtles> =>
+  createSculpted(gpu, scene, quality, 'turtle', turtleSource, 2);
+export const createWhales = (gpu: Gpu, scene: Scene, quality: Quality): Promise<Turtles> =>
+  createSculpted(gpu, scene, quality, 'whale', whaleSource, 3);
+
+/** @param vectors how many vec4f an animal's own numbers are */
+async function createSculpted(
+  gpu: Gpu,
+  scene: Scene,
+  quality: Quality,
+  name: string,
+  source: string,
+  vectors: number,
+): Promise<Turtles> {
   const { device, queue } = gpu;
   const build = () => {
-    const module = shaderModule(device, 'turtle', [SceneGroup], turtleSource);
+    const module = shaderModule(device, name, [SceneGroup], source);
     return device.createRenderPipelineAsync({
-      label: 'turtles',
+      label: name,
       layout: scene.pipelineLayout,
-      vertex: { module, entryPoint: 'turtleVertex', buffers: [VERTEX_LAYOUT, INSTANCE_LAYOUT] },
+      vertex: { module, entryPoint: name + 'Vertex', buffers: [VERTEX_LAYOUT, instanceLayout(vectors)] },
       fragment: {
         module,
-        entryPoint: 'turtleFragment',
+        entryPoint: name + 'Fragment',
         targets: [{ format: HDR }],
         constants: { SHADOW_SIZE: scene.shadowSize },
       },
@@ -77,12 +96,15 @@ export async function createTurtles(gpu: Gpu, scene: Scene, quality: Quality): P
     set(mesh, instances) {
       if (buffers) for (const buffer of Object.values(buffers)) buffer.destroy();
       buffers = {
-        vertices: filled('turtle vertices', GPUBufferUsage.VERTEX, mesh.vertices),
-        indices: filled('turtle indices', GPUBufferUsage.INDEX, mesh.indices),
-        instances: filled('turtles', GPUBufferUsage.VERTEX, instances),
+        vertices: filled(name + ' vertices', GPUBufferUsage.VERTEX, mesh.vertices),
+        indices: filled(name + ' indices', GPUBufferUsage.INDEX, mesh.indices),
+        instances: filled(name + 's', GPUBufferUsage.VERTEX, instances),
       };
       indexCount = mesh.indices.length;
-      count = instances.length / 8;
+      count = instances.length / (vectors * 4);
+    },
+    move(instances) {
+      if (buffers) queue.writeBuffer(buffers.instances, 0, instances);
     },
     encode(pass) {
       if (!buffers || !count) return;

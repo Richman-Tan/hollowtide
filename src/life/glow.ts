@@ -238,3 +238,13 @@ export function stirLife(
     source++;
   }
 }
+
+/**
+ * And the whale, when she is passing: her flukes, six metres behind where she is, and the water all along her.
+ * `her` is where she is and how she heads (life/whale.ts).
+ */
+export function stirWhale(glow: Glow, time: number, dt: number, her: readonly number[], random: () => number): void {
+  const [x, y, z, tx, ty, tz] = her as [number, number, number, number, number, number];
+  stir(glow, 6, time, dt, 170, x - tx * 6, y - ty * 6, z - tz * 6, 2.2, 0.5, random);
+  stir(glow, 7, time, dt, 130, x + tx, y - 0.8, z + tz, 3.6, 0.3, random);
+}

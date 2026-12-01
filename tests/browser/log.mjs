@@ -87,7 +87,10 @@ try {
     (await found()).length === beforeTour,
     'and nine seconds of the tour, which passes a company of jellyfish, put nothing in it',
   );
-  await chrome.page.keyboard.press('KeyW');
+  // (a swimming key held for a moment takes over: one let go again within a frame would not be noticed)
+  await chrome.page.keyboard.down('KeyW');
+  await wait(300);
+  await chrome.page.keyboard.up('KeyW');
   await wait(600);
 
   const stillDived = () => chrome.page.evaluate(() => document.body.className.startsWith('playing'));
@@ -229,6 +232,32 @@ try {
   const school = (await life()).school;
   await go([school[0], school[1], school[2]], [school[0], school[1], school[2] - 5]);
   check(await logged('school'), 'school: in the book from the middle of it');
+  // the whale, when she is passing: seen from eighteen metres off her side; and she cannot be swum through
+  const whale = () => chrome.page.evaluate(() => window.__hollowtide.whale());
+  await chrome.page.evaluate(() => window.__hollowtide.whale(66));
+  await wait(300);
+  let her = await whale();
+  await go([her[0] - her[5] * 18, her[1], her[2] + her[3] * 18], her);
+  check(await logged('whale'), 'whale: in the book with her in view, eighteen metres off');
+  her = await whale();
+  await go([her[0], her[1] + 0.4, her[2]], [her[0] + her[3] * 9, her[1], her[2] + her[5] * 9]);
+  await wait(400);
+  const [swimmer, now] = [await chrome.page.evaluate(() => window.__hollowtide.harness.camera()), await whale()];
+  const k = Math.max(
+    -5,
+    Math.min(5.5, (swimmer.x - now[0]) * now[3] + (swimmer.y - now[1]) * now[4] + (swimmer.z - now[2]) * now[5]),
+  );
+  const off = Math.hypot(
+    swimmer.x - now[0] - now[3] * k,
+    swimmer.y - now[1] - now[4] * k,
+    swimmer.z - now[2] - now[5] * k,
+  );
+  check(
+    off > 1.9,
+    `a swimmer put in the middle of her is ${off.toFixed(1)} m from her spine a moment later: outside her`,
+  );
+  await chrome.page.evaluate(() => window.__hollowtide.whale(-200)); // (and away she goes: the rest is not about her)
+
   const top = await open([0, -2, 0], [10, -2, 7], [20, -2, 20]);
   await go(top, [top[0], 0, top[2] - 4]);
   check(await logged('surface'), 'surface: in the book from just under it');

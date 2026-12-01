@@ -30,6 +30,8 @@ export interface Tuning {
   readonly turtles: boolean;
   /** by moonlight the water lights up where it is stirred (the original's does not) */
   readonly glow: boolean;
+  /** a whale and her calf pass through now and then (the original has none) */
+  readonly whale: boolean;
   /** fish keep clear of the swimmer within this many metres, a school opening to let them through (0: they do not) */
   readonly fishPart: number;
 }
@@ -48,6 +50,7 @@ export const FAITHFUL: Tuning = {
   jellies: false,
   turtles: false,
   glow: false,
+  whale: false,
   fishPart: 0,
 };
 
@@ -65,5 +68,6 @@ export const TUNED: Tuning = {
   jellies: true,
   turtles: true,
   glow: true,
+  whale: true,
   fishPart: 3.6,
 };

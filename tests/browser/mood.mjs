@@ -290,6 +290,21 @@ try {
     `and three and a half seconds later they have burnt out (${burnt.changed} pixels: what else is passing)`,
   );
   await chrome.page.evaluate(() => (window.__hollowtide.paused = false));
+  // the whale stirs it more than anything: with her passing, and the swimmer still, far more sparks than without
+  await wait(400);
+  const rate = async () => {
+    const from = (await sparks()).all;
+    await wait(1500);
+    return ((await sparks()).all - from) / 1.5;
+  };
+  const without = await rate();
+  await chrome.page.evaluate(() => window.__hollowtide.whale(70));
+  const withHer = await rate();
+  await chrome.page.evaluate(() => window.__hollowtide.whale(-200));
+  check(
+    withHer - without > 150,
+    `with the whale passing some ${withHer.toFixed(0)} sparks a second are let go, ${without.toFixed(0)} without her`,
+  );
   await inLight(1, 'noon');
   await wait(3000);
   const atNoon = await sparks();

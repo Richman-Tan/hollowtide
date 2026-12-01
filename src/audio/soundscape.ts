@@ -31,6 +31,11 @@ export interface Soundscape {
   exhale(): void;
   /** Something has been found: two soft notes, the second a fifth above the first. */
   found(): void;
+  /**
+   * The whale: how near she is (0 not here, 1 beside the swimmer) and on which side (-1 left, 1 right). While
+   * she is near, the whale calls that are always somewhere in the distance are hers: louder, oftener, from her side.
+   */
+  whale(near: number, side: number): void;
 }
 
 export function createSoundscape(camera: Camera, startMuted: boolean): Soundscape {
@@ -41,6 +46,9 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
   let volume = 1;
   let exhaling = false;
   let finding = false;
+  let herNear = 0;
+  let herSide = 0;
+  let wasNear = false;
   // its own random stream: the sound never disturbs anything else that draws random numbers
   const random = new Random();
   random.reseed(300);
@@ -142,10 +150,11 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
       duration: number,
       volume: number,
       attack: number,
+      side = rr(-0.7, 0.7),
     ) => {
       const voice = voices.shift()!;
       voices.push(voice);
-      voice.pan.pan.setValueAtTime(rr(-0.7, 0.7), t);
+      voice.pan.pan.setValueAtTime(side, t);
       const f = voice.oscillator.frequency,
         g = voice.gain.gain;
       f.setValueAtTime(f0, t);
@@ -215,16 +224,20 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
         play(chimes, t, f, f, 5, rr(0.02, 0.04), 0.03);
         nextChime = t + rr(2.5, 9);
       }
+      // (she is heard as soon as she is on her way: the next call does not wait its turn)
+      const near = herNear > 0;
+      if (near && !wasNear) nextWhale = Math.min(nextWhale, t + 0.4);
+      wasNear = near;
       if (t > nextWhale) {
-        // a phrase of two or three slow glides
+        // a phrase of two or three slow glides: somewhere far off, or hers
         let tt = t;
         for (let n = (2 + rnd() * 2) | 0; n--;) {
           const f = rr(170, 380),
             d = rr(1.6, 3.2);
-          play(whales, tt, f, f * rr(0.6, 1.7), d, 0.08, d * 0.4);
+          play(whales, tt, f, f * rr(0.6, 1.7), d, 0.08 + 0.3 * herNear, d * 0.4, near ? herSide * 0.9 : undefined);
           tt += d * 0.8;
         }
-        nextWhale = tt + rr(20, 50);
+        nextWhale = tt + (near ? rr(3, 7) : rr(20, 50));
       }
     };
   };
@@ -250,6 +263,10 @@ export function createSoundscape(camera: Camera, startMuted: boolean): Soundscap
     },
     found() {
       finding = true;
+    },
+    whale(near, side) {
+      herNear = near;
+      herSide = side;
     },
     scooter(value) {
       throttle = value;
