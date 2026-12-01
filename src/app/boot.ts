@@ -43,6 +43,25 @@ import { TAN_HALF_FOV } from '../render/frame';
 import { breathe } from '../gpu/turns';
 import { actionOf, keyName, keyOf, learnLayout } from '../config/keys';
 import { bindKeys } from '../ui/rebind';
+import {
+  classicOff,
+  classicOn,
+  coarse,
+  calm,
+  firstDive,
+  LINK_COPIED,
+  LINK_IN_BAR,
+  LOADING,
+  nameKeysBy,
+  PAD_KEYS,
+  PAD_PANEL,
+  PLACES,
+  REMAKES,
+  THIRTY,
+  TOUR_OVER,
+  tourHint,
+} from './lines';
+import { createPhoto, type Photo } from './photo';
 
 export interface BootReport {
   adapter: string;
@@ -77,7 +96,6 @@ declare global {
 }
 
 const TRANSFER_BYTES = 16 << 20;
-/** What the loading bar says while each stage of world generation runs. */
 /**
  * Settled for thirty frames a second: above this much GPU time (ms) a frame cannot keep up with a sixty-hertz
  * screen and every second one is drawn; it has to fall below the second number before every one is drawn again.
@@ -86,75 +104,15 @@ const EVEN_ABOVE = 14.5;
 const EVEN_BELOW = 11.5;
 /** Where the swimmer's place is kept while the page starts over (for this tab only, and read once). */
 const RESUME = 'hollowtide-resume';
-// (it names the setting it has changed, so that it can be found and changed back)
-const THIRTY = 'Thirty frames a second is what this machine holds here: Picture is now Sharp, in the panel';
-const LINK_COPIED = 'A link to this view is copied';
-const LINK_IN_BAR = 'A link to this view is in the address bar';
-/**
- * What the key for an action is called just now (an action is known by its usual key's code: config/keys.ts).
- * Keys can be chosen, and what the page says names them as they are.
- */
-let cap = (action: string): string => keyName(action);
-const photoKeys = () =>
-  `Photo: the moment stands still · ${cap('KeyZ')} ${cap('KeyX')} run it · ${cap('KeyV')} ${cap('KeyB')} light · ` +
-  `${cap('KeyG')} grid · ${cap('KeyO')} focus · Enter saves · ${cap('KeyP')} returns`;
-/** How fast the moment runs while Z or X is held in photo mode, as a share of the world's own pace. */
-const SCRUB_SPEED = 0.6;
-const coarse = () => matchMedia('(pointer: coarse)').matches;
-/** What photo mode says of itself: the keys, or for fingers (which have buttons for them) what the arrows do. */
-const photoHint = () =>
-  coarse() ? 'Photo: the moment stands still · ◀ ▶ run it · ☼ light · # grid · ◎ focus' : photoKeys();
-/** How far a photograph's exposure can be moved from what the eye has, in stops, and by how much a press moves it. */
-const STOPS = 2;
-const STOP = 0.5;
-/** What the tour says as it begins: how to take over, with keys or with a finger. */
-const tourHint = () =>
-  (calm() ? 'A slow tour of the hollow: the view moves by itself. ' : 'A tour of the hollow. ') +
-  (coarse() ? 'Hold a finger on the picture to take over' : 'Any swimming key takes over');
-/** Has the system been asked for less motion? Then the tour flies at half its pace, and says that it moves. */
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const TOUR_OVER = 'The tour is over: swim on from here';
-/** Said when a gamepad is first heard from. */
-const PAD_KEYS = 'Gamepad: sticks swim and look · RT scooter · LB and RB down and up · Y lamp · A or Start the panel';
-/** And when a gamepad opens the panel: how it is worked from there. */
-const PAD_PANEL = 'Gamepad: the d-pad or the left stick moves · A presses · B closes';
-/** What the six viewpoints look at (keys 1 to 6), said when a key goes to one. */
-const PLACES = ["The whale's tail", 'The wreck', 'The kelp forest', 'The sponge garden', 'The canopy', 'The meadow'];
-/** Said while the pointer or the focus is on a detail level that is not the current one. */
-const REMAKES = 'Changing this makes the world again: a few seconds';
-/** What a first dive is told once the eyes are open, a line at a time: for hands on keys, and for fingers. */
-const firstDive = (classic: boolean) =>
-  coarse()
-    ? [
-        'Hold a finger down to swim · slide it to look around',
-        `A second finger ${classic ? 'goes faster' : 'brings up a scooter'}`,
-        '≡ opens the panel: settings, a tour, photo mode',
-      ]
-    : [
-        `${cap('KeyW')} ${cap('KeyA')} ${cap('KeyS')} ${cap('KeyD')} swim · the mouse or the arrow keys look around`,
-        `${cap('ShiftLeft')} ${classic ? 'goes faster' : 'brings up a scooter'} · ${cap('KeyQ')} and ${cap('KeyE')} go down and up`,
-        'Esc opens the panel: settings, a tour, photo mode, all the keys',
-      ];
-/** Seconds after the dive at which the first of those lines comes up, and from one line to the next. */
+/** Seconds after the dive at which the first of the first dive's lines comes up, and from one line to the next. */
 const HINT_AT = 3;
 const HINT_EVERY = 5.5;
-/** The most pixels a saved picture has: a 4K frame. */
-const PHOTO_PIXELS = 3840 * 2160;
-const classicOn = () => `Classic glide: no arms, steady speed. ${cap('KeyC')} brings the arms back`;
-const classicOff = () => `Swimming with arms. ${cap('KeyC')} switches to the classic glide`;
 /** The home view: which stretch of the scripted flight it drifts along (seconds of it), and how fast. */
 const HOME_FROM = 8.5; // the wreck in its shafts of light...
 const HOME_SPAN = 27; // ...on through the kelp forest, and back
 const HOME_SPEED = 0.3;
 /** How much wider the view gets on the scooter at full pull (as a share of the field of view's tangent). */
 const WIDE_AT_SPEED = 0.16;
-
-const LOADING = {
-  density: 'Sculpting the seabed…',
-  terrain: 'Carving canyons…',
-  plants: 'Growing kelp…',
-  rocks: 'Scattering rocks and corals…',
-} as const;
 
 /**
  * Harness builds only: tells a listener on 127.0.0.1 how start-up went. Safari cannot be driven without a
@@ -228,7 +186,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
   // harness builds can be told to forget what was remembered: for a browser that keeps it from run to run
   if (__HARNESS__ && params.has('forget')) forgetSettings();
   const settings = loadSettings();
-  cap = (action) => keyName(keyOf(settings.keys, action));
+  nameKeysBy((action) => keyName(keyOf(settings.keys, action)));
   // dev and harness builds can force the detail level with ?level=0|1|2
   const forced = __DEV__ || __HARNESS__ ? params.get('level') : null;
   if (forced === '0' || forced === '1' || forced === '2') settings.level = Number(forced) as Level;
@@ -335,9 +293,9 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       gpuMs = ms;
       addGpuTime(dynres, ms);
     });
-    /** how much brighter than the eye has it a photograph is being taken, in stops (darker: negative) */
-    let stops = 0;
-    const lightUp = () => (renderer.exposure = mood.exposure * 2 ** stops);
+    /** photo mode, once the page has got as far as having one: it can move the exposure */
+    let photo: Photo | null = null;
+    const lightUp = () => (renderer.exposure = mood.exposure * 2 ** (photo?.stops ?? 0));
     lightUp();
     hook.light = mood.name;
     // ---- another light, picked in the panel or on the home view. The light is built into the shaders, so those
@@ -486,7 +444,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       const first = hinting && !settings.hinted && !resuming;
       const lines = [...(settings.classic ? [classicOn()] : []), ...(first ? firstDive(settings.classic) : [])];
       const say = (i: number) => {
-        if (i >= lines.length || menu.open || photo || tour >= 0) return;
+        if (i >= lines.length || menu.open || photo!.on || tour >= 0) return;
         // (a line that is up is left its time: the one about thirty frames a second may be)
         if (note.showing()) return void setTimeout(say, 1000, i);
         note(lines[i]!);
@@ -530,12 +488,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           saveSettings(settings, fullPixels());
           menu.sync();
           note(settings.classic ? classicOn() : classicOff());
-        } else if (code === 'KeyP') setPhoto(!photo);
-        else if (code === 'Enter' && photo) takePicture();
-        else if (code === 'KeyV' && photo) expose(-STOP);
-        else if (code === 'KeyB' && photo) expose(STOP);
-        else if (code === 'KeyG' && photo) setThirds(!thirds);
-        else if (code === 'KeyO' && photo) setFocus(!renderer.softFocus, true);
+        } else if (photo!.key(code)) return;
         else if (code === 'KeyT') setTour(tour < 0);
         else if (code === 'Escape') {
           // The panel (which ends photo mode and the tour), and out of it again. Not within a fifth of a second
@@ -597,91 +550,23 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     // a resolution that was asked for is not the controller's to trade
     fixPixels(dynres, settings.resolution, fullPixels());
 
-    // ---- photo mode: the moment stands still, nothing but the world is on screen, and Enter saves a picture
-    let photo = false;
-    let shoot = false;
-    /** which way the moment is being run in photo mode: -1 back, 1 on, 0 still */
-    let scrub = 0;
-    /** photo mode's grid of thirds is wanted (it is kept from one photograph to the next) */
-    let thirds = false;
-    const setPhoto = (on: boolean) => {
-      photo = on;
-      scrub = 0;
-      document.body.classList.toggle('photo', on);
-      document.body.classList.toggle('thirds', on && thirds);
-      if (on) {
-        setTour(false);
-        body.shown = 0; // arms out of the picture at once
-        note.hold(photoHint());
-      } else {
-        note.clear();
-        // what was set for the photograph goes with it: the exposure, and the focus
-        stops = 0;
+    // ---- photo mode (app/photo.ts): it ends the tour, takes the arms out of the picture at once, and can move
+    // the exposure
+    const shots = (photo = createPhoto({
+      renderer,
+      canvas,
+      note,
+      bound: (code) => actionOf(settings.keys, code),
+      fullPixels,
+      changed() {
+        if (shots.on) {
+          setTour(false);
+          body.shown = 0;
+        }
         lightUp();
-        setFocus(false);
-      }
-    };
-    /** A brighter photograph, or a darker one: half a stop at a time, two stops either way. */
-    const expose = (by: number) => {
-      stops = Math.max(-STOPS, Math.min(STOPS, stops + by));
-      lightUp();
-      const size = Math.abs(stops);
-      note(
-        stops ? `Exposure ${stops > 0 ? '+' : '−'}${size} stop${size === 1 ? '' : 's'}` : 'Exposure as the eye has it',
-      );
-    };
-    /** The grid of thirds over the picture, to set it out by. It is the page's: a saved picture has none. */
-    const setThirds = (on: boolean) => {
-      thirds = on;
-      document.body.classList.toggle('thirds', on);
-      note(on ? 'Grid on: it is not in the picture' : 'Grid off');
-    };
-    /**
-     * A lens held at one distance: that of whatever is in the middle of the picture when it is switched on.
-     * What is nearer or further goes soft, the more the further from it (render/passes/focus.ts).
-     */
-    const setFocus = (on: boolean, say = false) => {
-      renderer.softFocus = renderer.refocus = on;
-      if (!say) return;
-      const again = coarse() ? '◎' : cap('KeyO');
-      note(
-        on
-          ? `Focus held on the middle of the picture: nearer and further go soft. ${again} lets go`
-          : 'Focus let go: all of it is sharp',
-      );
-    };
-    /** Asks for the picture, and says so at once: writing a large one out takes a moment. */
-    const takePicture = () => {
-      shoot = true;
-      note.hold('Saving the picture…');
-    };
-    /** Draws the frozen moment again at a larger size, saves it as a PNG, and puts the size back. */
-    const savePicture = () => {
-      const [budget, detail] = [renderer.pixelBudget, renderer.detail];
-      // twice the screen each way, but no more than a 4K frame: the targets for it have to fit in memory
-      renderer.supersample = 2;
-      renderer.pixelBudget = Math.min(PHOTO_PIXELS, fullPixels() * 4);
-      renderer.detail = 1;
-      renderer.resize();
-      renderer.render(time);
-      const [width, height] = [renderer.targets.width, renderer.targets.height];
-      canvas.toBlob((blob) => {
-        if (!blob) return note('The picture could not be saved');
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `hollowtide-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-        // (what is saved is the world alone: the line and the buttons are the page's, not the picture's. The
-        // line goes after a moment, as every line does that says what a key has done)
-        note(`Saved, ${width} × ${height}, the world alone`);
-      }, 'image/png');
-      renderer.supersample = 1;
-      renderer.pixelBudget = budget;
-      renderer.detail = detail;
-      renderer.resize();
-      settle(dynres);
-    };
+      },
+      resized: () => settle(dynres),
+    }));
 
     // ---- the tour: the camera flies the scripted flight; any swimming key takes over where it has got to
     let tour = -1; // seconds into it, or -1
@@ -689,7 +574,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       if (on === tour >= 0) return;
       tour = on ? 0 : -1;
       if (on) {
-        setPhoto(false);
+        shots.set(false);
         Object.assign(swimmer, createSwimmer());
         menu.fade();
         note(tourHint());
@@ -715,33 +600,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     };
     document.getElementById('photo')!.onclick = () => {
       menu.show(false);
-      setPhoto(true);
+      shots.set(true);
     };
-    document.getElementById('save')!.onclick = takePicture;
-    document.getElementById('darker')!.onclick = () => expose(-STOP);
-    document.getElementById('brighter')!.onclick = () => expose(STOP);
-    document.getElementById('grid')!.onclick = () => setThirds(!thirds);
-    document.getElementById('focus')!.onclick = () => setFocus(!renderer.softFocus, true);
-    // ---- in photo mode the moment can be chosen: Z runs it back and X on while held, and so do two buttons
-    const run = (which: number) => () => void (scrub = which);
-    for (const [id, which] of [
-      ['earlier', -1],
-      ['later', 1],
-    ] as const) {
-      const button = document.getElementById(id)!;
-      button.onpointerdown = run(which);
-      button.onpointerup = button.onpointerleave = button.onpointercancel = run(0);
-    }
-    addEventListener('keydown', (event) => {
-      const code = actionOf(settings.keys, event.code);
-      if (code === 'KeyZ') scrub = -1;
-      else if (code === 'KeyX') scrub = 1;
-    });
-    addEventListener('keyup', (event) => {
-      if (/^Key[ZX]$/.test(actionOf(settings.keys, event.code))) scrub = 0;
-    });
-    document.getElementById('leave')!.onclick = () => setPhoto(false);
-
     sound.setVolume(settings.volume);
     applySettings = () => {
       sound!.setVolume(settings.volume);
@@ -784,9 +644,9 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       if (hook.paused) return;
       const dt = Math.min(frameMs / 1000, 0.1);
       input!.poll();
-      if (menu.open && (photo || tour >= 0)) {
+      if (menu.open && (shots.on || tour >= 0)) {
         // paused, or back at the start: modes do not outlast that
-        setPhoto(false);
+        shots.set(false);
         setTour(false);
       }
       // dynamic resolution: when a measuring period ends it may change the pixel budget or the draw distance
@@ -805,13 +665,13 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         saveSettings(settings, fullPixels());
         menu.sync();
         // (over whatever line is up, but not over photo mode's, which stays while the mode does)
-        if (!photo) note(THIRTY);
+        if (!shots.on) note(THIRTY);
       }
       renderer.pixelBudget = dynres.pixels;
       renderer.detail = dynres.detail;
       if (renderer.resize()) settle(dynres);
       // a photograph is of one moment, which can be run back and on to choose it
-      time = photo ? Math.max(0, time + dt * scrub * SCRUB_SPEED) : time + dt;
+      time = shots.moment(time, dt);
       if (__HARNESS__) hook.moment = time;
       // the swimmer's body: in view while in the water, unless the classic glide is chosen
       const [yawBefore, pitchBefore] = [camera.yaw, camera.pitch];
@@ -828,13 +688,13 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         const there = homeClock % (HOME_SPAN * 2);
         flyPoint(HOME_FROM + (there < HOME_SPAN ? there : HOME_SPAN * 2 - there), flight);
         lookAt(camera, flight[0]!, flight[1]!, flight[2]!, flight[3]!, flight[4]!, flight[5]!);
-      } else stepSwimmer(camera, swimmer, intent, collision, dt, settings.classic || photo ? undefined : drive);
+      } else stepSwimmer(camera, swimmer, intent, collision, dt, settings.classic || shots.on ? undefined : drive);
       const turned = dt > 0 ? 1 / dt : 0;
       stepBody(
         body,
         intent,
-        !menu.open && !settings.classic && !photo && tour < 0,
-        photo ? 0 : dt,
+        !menu.open && !settings.classic && !shots.on && tour < 0,
+        shots.on ? 0 : dt,
         drive,
         (camera.yaw - yawBefore) * turned,
         (camera.pitch - pitchBefore) * turned,
@@ -853,8 +713,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       lampLevel += Math.max(-dt * 4, Math.min(dt * 4, lampGoal - lampLevel));
       aimLamp(renderer.scene.lampData, camera, lampLevel * lampLevel, settings.classic ? 0 : body.equip);
       // the swimmer breathes: bubbles past the mask, faster when working
-      const breathing = !menu.open && !settings.classic && !photo && tour < 0;
-      stepBreath(breath, camera, time, photo ? 0 : dt, body.swim * (1 - body.equip), breathing, Math.random);
+      const breathing = !menu.open && !settings.classic && !shots.on && tour < 0;
+      stepBreath(breath, camera, time, shots.on ? 0 : dt, body.swim * (1 - body.equip), breathing, Math.random);
       if (breathing) {
         // and the hands churn the water on each pull
         const free = 1 - body.equip;
@@ -862,7 +722,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           breath,
           camera,
           time,
-          photo ? 0 : dt,
+          shots.on ? 0 : dt,
           body.hands,
           body.swim * strokePull(body.phase) * free,
           body.scull * (1 - body.swim) * free,
@@ -878,10 +738,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         breath.began = false;
         sound!.exhale();
       }
-      if (shoot) {
-        shoot = false;
-        savePicture();
-      }
+      shots.frame(time);
       renderer.render(time);
       camera.y = y;
       camera.pitch = pitch;

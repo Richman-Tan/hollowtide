@@ -24,9 +24,11 @@ const harness = process.argv.includes('--harness');
 // It was 200 until version 1.1, which ended 0.7 under it: what the page says for itself, the gamepad in the
 // panel and the rest had used what room there was. 220 from there, for changing the light in place and what
 // photo mode gained; version 1.3 (keys that can be chosen, a photograph's depth of field, the frame rate and
-// the resolution in the panel) used ten of that. The number is a brake, not a target: a rise is written down
-// here with its reason.
-const BUDGET_KIB = 220;
+// the resolution in the panel) used ten of that. 240 from version 1.4, for a logbook of what there is to find,
+// a sea that glows by moonlight where it is stirred, and a whale with her calf: a second sculpted animal and
+// its shader, a page of the panel, and the lines about sixteen sights. The number is a brake, not a target: a
+// rise is written down here with its reason.
+const BUDGET_KIB = 240;
 const PORT = 5173;
 const upstream = JSON.parse(readFileSync(path.join(root, 'tools/reference/upstream.json'), 'utf8'));
 const fixtures = path.join(root, '.cache/reference', upstream.sha.slice(0, 7), 'L0/fixtures');

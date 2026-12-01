@@ -248,3 +248,74 @@ Key mechanisms:
   (density kernel and all shading), `source/src/main.js` (bakes, frame order, camera path, collision).
 - New: `tools/reference/build-ref.mjs` with `capture-pre.js` and `capture-post.js` (the rig),
   `src/gpu/struct.ts`, `src/world/generate.ts`, `tools/build.mjs`.
+
+## Stage III: something to find (planned 2026-12-01, after version 1.3)
+
+By 1.3 the world is well equipped and has no reason to be explored past the first few minutes. Three things,
+each of which makes the others better: a logbook that gives the swimming a point, a sea that glows by moonlight
+where it is stirred, and a whale that passes through. None of them is in the original, so all of them are absent
+in the faithful tuning, and the comparisons with the original are untouched.
+
+| # | Scope | Exit test |
+|---|---|---|
+| 16 | **Housekeeping.** What the page says moves out of `boot.ts`, and photo mode with it; the CI's actions are brought up to date; the size budget is raised for what follows, with the reason written beside it | The whole suite passes with no check changed |
+| 17 | **The logbook** | Each sight is logged by swimming to it and by nothing else; the book survives a reload; the page and the toast work by key, pad and finger |
+| 18 | **The glow** | By moonlight the hands leave sparks that fade; at noon not one is drawn; a frame at noon is what it was to the pixel |
+| 19 | **The whale** | She is where the page thinks she is, never in rock or kelp, on every pass; she can be met, heard coming, and not swum through |
+
+### What all three share: where the animals are
+
+The animals are not simulated: where each is, is a closed-form function of time in its vertex shader. The
+logbook has to know when one is in view, the glow where its fins are, so the same functions exist once more in
+TypeScript (`src/life/whereabouts.ts`), with a test that holds each number equal to the shader's.
+
+### 17. The logbook
+
+- **Sixteen sights**: eight places (the whale's tail, the wreck, the window in the pillar, the great arch, the
+  kelp forest, the sponge garden, the grotto, the passage behind it), five animals (a turtle, a manta, the
+  jellyfish, a school of fish, the whale), three wonders (the surface from below, the glow, the three lights).
+- **Logged by going there.** A place: within a few metres of it, which none of the six viewpoints is. An animal:
+  near, in the middle of the view, nothing in the way (a march through the collision field), for half a
+  second. Not during the tour, which shows where things are and leaves them to be swum to.
+- **The moment.** A card comes down from the top with a picture of what was just seen (the frame itself, at
+  thumbnail size), its name and a line about it, to two soft notes. The first one says how the book is opened.
+- **The book** is a page of the pause panel: a card for each sight, the found ones with your picture, the light
+  and the depth it was found in, the others with a hint. `J`, a gamepad's `X`, or a button in the panel.
+- **Photo mode feeds it.** A picture saved with a sight in view replaces that sight's picture in the book: the
+  book ends up holding your best photographs.
+- Kept in `localStorage` under a key of its own. If there is no room for pictures, it keeps the rest.
+
+### 18. The glow
+
+- Sparks are let go where the water is stirred: off the hands on the pull of a stroke, off the fins, in the
+  scooter's wash, and off turtles, mantas, schools and the whale within sight. Each is a closed-form drift and
+  decay from where and when it began, so the page only writes the new ones (a ring of 4,096).
+- Drawn additively, bright enough for the bloom to give each its halo, scaled by the mood's own `MOOD_GLOW`:
+  all of it by moonlight, a trace at dusk, none at noon.
+- Scene time, so a photograph's moment holds them still.
+
+### 19. The whale
+
+- **A humpback and her calf**, sculpted the way the turtle is (a distance function meshed with surface nets),
+  moved in the vertex shader: a wave down the spine, the flukes following, the long white fins sculling.
+- **The passage.** Every four and a half minutes, the first a minute after the first dive, she crosses the main
+  canyon over the stone tail, taking about a hundred seconds, alternately one way and the other. The route is
+  authored and then checked against the collision field and the kelp when the page starts: with another seed's
+  kelp in the way she flies higher, or stays away.
+- **Heard first.** The soundscape has had distant whale calls from the start. As she comes they are hers:
+  nearer, and from her side.
+- **Met.** Within a dozen metres she rolls a little towards the swimmer. She cannot be swum through.
+- By moonlight she is the largest thing in the sea that stirs the glow.
+
+### What it will cost
+
+About 14 KiB by estimate against 9 of room: the budget goes to 240 KiB, and the reason is written in
+`tools/build.mjs`.
+
+### Verification
+
+Unit tests for what is pure (sighting, the book's storage, the route's clearance, the schedule, the push out of
+her body, the shader numbers held equal). In a browser: each sight logged by swimming a scripted path to it;
+the card, the page and the book after a reload; sparks counted by moonlight and at noon; the whale found by
+pointing the camera at where the page says she is, at twenty moments of a pass, each tested against the rock.
+Sound is checked for being asked for at the right moments; how it sounds is for ears.

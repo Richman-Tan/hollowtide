@@ -107,7 +107,7 @@ It takes [Node](https://nodejs.org) 20 or later; the tests in a browser drive th
 npm install
 npm run dev            # http://127.0.0.1:5173, rebuilds and reloads on save
 npm run check          # typecheck, lint, unit tests: 20 to 40 s, no browser
-npm run build          # dist/index.html: one self-contained file, size printed, 220 KiB budget enforced
+npm run build          # dist/index.html: one self-contained file, size printed, 240 KiB budget enforced
 open dist/index.html   # it runs from file://
 ```
 
