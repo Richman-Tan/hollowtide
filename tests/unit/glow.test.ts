@@ -31,6 +31,7 @@ describe('the glow', () => {
     expect([glow.next, glow.fresh, glow.latest]).toEqual([1, 1, 7.5]);
     for (let i = 0; i < SPARKS + 5; i++) spark(glow, 9, 0, 0, 0, 0, 0, 0, random);
     expect([glow.next, glow.fresh]).toEqual([6, SPARKS]); // round the ring once, and never more new than there are
+    expect(glow.total).toBe(SPARKS + 6); // (the count of all that were ever let go does not go round with it)
     expect(glow.data[3]).toBe(9);
   });
 

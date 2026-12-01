@@ -35,6 +35,8 @@ export interface Glow {
   latest: number;
   /** how many the swimmer's own hands have let go (the logbook wants to know) */
   byHand: number;
+  /** how many have been let go in all */
+  total: number;
   /** parts of a spark owed from one frame to the next, a number for each thing that stirs */
   readonly owed: number[];
 }
@@ -43,7 +45,7 @@ export interface Glow {
 export function createGlow(): Glow {
   const data = new Float32Array(SPARKS * FLOATS);
   for (let i = 3; i < data.length; i += FLOATS) data[i] = -1e9;
-  return { data, next: 0, fresh: SPARKS, latest: -1e9, byHand: 0, owed: [] };
+  return { data, next: 0, fresh: SPARKS, latest: -1e9, byHand: 0, total: 0, owed: [] };
 }
 
 /** Lets one spark go at a place, the water there moving a given way. */
@@ -69,6 +71,7 @@ export function spark(
   data[i + 6] = vz;
   data[i + 7] = random();
   glow.next = (glow.next + 1) % SPARKS;
+  glow.total++;
   glow.fresh = Math.min(SPARKS, glow.fresh + 1);
   glow.latest = time;
 }

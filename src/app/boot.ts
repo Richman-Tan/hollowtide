@@ -61,6 +61,7 @@ import {
   THIRTY,
   TOUR_OVER,
   tourHint,
+  WHALE_COMING,
 } from './lines';
 import { createPhoto, type Photo } from './photo';
 import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer, stirWhale } from '../life/glow';
@@ -396,6 +397,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let keptKelp: Float32Array = new Float32Array(0);
     let firstDived = Infinity;
     const whales = new Float32Array(WHALE_FLOATS * 2);
+    let toldOfHer = false;
     let viewpoints: number[][] = [];
     if (source === 'reference') {
       menu.progress('Loading the reference world…', 0.5);
@@ -637,12 +639,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         renderer.whales = her && whales;
         return her;
       };
-      let stirred = 0;
-      hook.sparks = () => ({ all: stirred + glow.next, byHand: glow.byHand, drawn: renderer.sparks });
-      hook.stir = (x, y, z, count) => {
-        stirred += count;
-        stir(glow, 99, time, 1, count, x, y, z, 0.6, 0.2, Math.random);
-      };
+      hook.sparks = () => ({ all: glow.total, byHand: glow.byHand, drawn: renderer.sparks });
+      hook.stir = (x, y, z, count) => void stir(glow, 99, time, 1, count, x, y, z, 0.6, 0.2, Math.random);
       hook.unlog = (id) => {
         delete book.found[id];
         saveBook(book);
@@ -903,6 +901,12 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       waters.whale = her;
       if (her) {
         if (dived && !menu.home && tour < 0) keepOut(camera, her);
+        // the first time she comes down while she is still to be found, a line says so: not everyone has the
+        // sound on, and she comes from above and behind
+        if (!toldOfHer && her[1]! < -7 && !('whale' in book.found) && sighting()) {
+          toldOfHer = true;
+          note(WHALE_COMING);
+        }
         const [hx, hy, hz] = [her[0]! - camera.x, her[1]! - camera.y, her[2]! - camera.z];
         const away = Math.hypot(hx, hy, hz) || 1;
         sound!.whale(Math.max(0, 1 - away / 120), (hx * camera.rx + hz * camera.rz) / away);

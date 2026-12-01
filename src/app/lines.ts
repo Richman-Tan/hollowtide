@@ -40,6 +40,8 @@ export const tourHint = (): string =>
   (calm() ? 'A slow tour of the hollow: the view moves by itself. ' : 'A tour of the hollow. ') +
   (coarse() ? 'Hold a finger on the picture to take over' : 'Any swimming key takes over');
 export const TOUR_OVER = 'The tour is over: swim on from here';
+/** Said once, the first time the whale comes down into the hall while she has not been found yet. */
+export const WHALE_COMING = 'Something large is coming down into the canyon';
 
 /** Said when a gamepad is first heard from. */
 export const PAD_KEYS =

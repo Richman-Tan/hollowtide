@@ -58,8 +58,13 @@ const pad = async (...pressed) => {
 
 try {
   await chrome.open(host.origin + '/?level=2', { tuning: 'tuned' });
-  // (what the first card of all says is noted when it comes)
+  // (what the first card of all says is noted when it comes, and every line that comes up at the bottom)
   await chrome.page.evaluate(() => {
+    window.__lines = [];
+    new MutationObserver(() => window.__lines.push(document.getElementById('note').textContent)).observe(
+      document.getElementById('note'),
+      { childList: true },
+    );
     new MutationObserver(() => (window.__firstCard ??= document.getElementById('found-count').textContent)).observe(
       document.getElementById('found-count'),
       { childList: true },
@@ -169,6 +174,8 @@ try {
 
   // ---- the animals: each is where the page thinks it is (the picture changes there when it is not drawn), is
   // not found by having it behind, and is found by looking at it from near by
+  // (the whale is kept away meanwhile: where she circles, a swimmer put in her way is moved out of it)
+  await chrome.page.evaluate(() => window.__hollowtide.whale(-600));
   const life = () => chrome.page.evaluate(() => window.__hollowtide.life());
   const hold = (on) => chrome.page.evaluate((on) => void (window.__hollowtide.paused = on), on);
   /** how many pixels in the middle of the picture change when a kind of animal is left out */
@@ -236,6 +243,11 @@ try {
   const whale = () => chrome.page.evaluate(() => window.__hollowtide.whale());
   await chrome.page.evaluate(() => window.__hollowtide.whale(66));
   await wait(300);
+  const lines = await chrome.page.evaluate(() => window.__lines);
+  check(
+    lines.includes('Something large is coming down into the canyon'),
+    'the first time she comes down unfound, a line says so (she comes from above, and not everyone has the sound on)',
+  );
   let her = await whale();
   await go([her[0] - her[5] * 18, her[1], her[2] + her[3] * 18], her);
   check(await logged('whale'), 'whale: in the book with her in view, eighteen metres off');
