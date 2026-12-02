@@ -155,8 +155,8 @@ describe('loadWgsl', () => {
     sprites: {
       source: sprites,
       header: declarations(SceneGroup),
-      vertex: ['bubbleVertex', 'sparkVertex', 'snowVertex'],
-      fragment: ['bubbleFragment', 'sparkFragment', 'snowFragment'],
+      vertex: ['bubbleVertex', 'sparkVertex', 'siltVertex', 'snowVertex'],
+      fragment: ['bubbleFragment', 'sparkFragment', 'siltFragment', 'snowFragment'],
     },
   };
   // ---- the short names production builds give the shaders' own names

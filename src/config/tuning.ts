@@ -34,6 +34,11 @@ export interface Tuning {
   readonly whale: boolean;
   /** fish keep clear of the swimmer within this many metres, a school opening to let them through (0: they do not) */
   readonly fishPart: number;
+  /**
+   * the sea answers what moves through it: plants lean out of the way and spring back, schools open for the
+   * whale as they do for the swimmer, silt rises off the seabed (in the original nothing takes notice)
+   */
+  readonly stirred: boolean;
 }
 
 export const FAITHFUL: Tuning = {
@@ -52,6 +57,7 @@ export const FAITHFUL: Tuning = {
   glow: false,
   whale: false,
   fishPart: 0,
+  stirred: false,
 };
 
 export const TUNED: Tuning = {
@@ -70,4 +76,5 @@ export const TUNED: Tuning = {
   glow: true,
   whale: true,
   fishPart: 3.6,
+  stirred: true,
 };

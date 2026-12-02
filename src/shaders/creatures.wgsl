@@ -22,6 +22,7 @@ struct CreatureVarying {
 
 // Not in the original (0 there): within this many metres of the swimmer a school opens to let them through.
 override PART: f32 = 0.;
+const OWN_STIRS = 3u; const STIRS = 8u;
 
 // a fish: model x = forward, y = up, z = sideways
 @vertex
@@ -45,6 +46,13 @@ fn fishVertex(v: CreatureVertex) -> CreatureVarying {
     // none is left within .45 PART, the order of the fish along any line is kept, and at PART nothing moves
     let away = place - frame.camPos; let d = length(away); let gap = max(PART - d, 0.);
     place += away / max(d, .001) * (gap * gap * .45 / PART);
+    // and the same for whatever else comes through that is big enough to be made way for (render/stir.ts: the
+    // places after the swimmer's own), to half as far again as it moves the water
+    for (var i = OWN_STIRS; i < STIRS; i++) {
+      let thing = stir.things[i]; let reach = thing.w * 1.5;
+      let from = place - thing.xyz; let far = length(from); let room = max(reach - far, 0.);
+      place += from / max(far, .001) * (room * room * .45 / max(reach, .001));
+    }
   }
   let world = place + T * l.x + Up * l.y + S * l.z;
   o.clip = frame.viewProj * vec4f(world, 1.); o.world = world; o.normal = T * v.normal.x + Up * v.normal.y + S * v.normal.z; o.objectPosition = v.position; o.seed = s;

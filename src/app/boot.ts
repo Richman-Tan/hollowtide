@@ -65,6 +65,8 @@ import {
 } from './lines';
 import { createPhoto, type Photo } from './photo';
 import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer, stirWhale } from '../life/glow';
+import { createSilt, raise, SILT_LIFE, stirSeabed } from '../life/silt';
+import { createWake, setStir, swimmerStirs } from '../render/stir';
 import {
   chartPassageGently,
   FIRST_AFTER,
@@ -130,6 +132,10 @@ declare global {
       inTheWay?: (heading?: number, side?: number) => number[][] | null;
       /** harness builds: the kelp, four floats a column (x, the foot's y, z, its height) */
       kelp?: () => number[];
+      /** harness builds: what stirs the water (render/stir.ts: four floats a thing), as the shaders are given it */
+      stirs?: () => Float32Array;
+      /** harness builds: puffs of silt raised so far, and whether any are being drawn; given a place, raises some under it */
+      silt?: (x?: number, y?: number, z?: number, count?: number) => { all: number; drawn: boolean };
     };
   }
 }
@@ -429,8 +435,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         // The whale's way through, if there is water for her in this world: found a few ways at a time (all at
         // once it is tens of milliseconds, which a page that is starting has not got to spare). Her mesh comes
         // when the worker has sculpted it, after the swimmer's body.
+        keptKelp = kelp;
         if (tuning.whale) {
-          keptKelp = kelp;
           const [way, whale] = await Promise.all([chartPassageGently(field, kelp, breathe), made.whale]);
           renderer.setWhale(whale);
           passage = way;
@@ -454,6 +460,9 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let body = createBodyState();
     let breath = createBreath();
     const glow = createGlow();
+    /** the silt off the seabed, and where the swimmer was a moment ago (plants are still settling behind them) */
+    const silt = createSilt();
+    const trail = createWake();
     /** where the swimmer was a frame ago */
     const was = [0, 0, 0];
     const drive: Drive = { gain: 1, jet: false };
@@ -643,6 +652,15 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         return her;
       };
       hook.sparks = () => ({ all: glow.total, byHand: glow.byHand, drawn: renderer.sparks });
+      hook.stirs = () => renderer.scene.stirData;
+      hook.silt = (x, y, z, count = 0) => {
+        if (tuning.stirred && collision && x !== undefined && y !== undefined && z !== undefined) {
+          raise(silt, 9, collision, time, 1, count, x, y, z, 3, 0.5, 0, 0, Math.random);
+          renderer.setSilt(silt.data, silt.next, silt.fresh);
+          silt.fresh = 0;
+        }
+        return { all: silt.total, drawn: renderer.silt };
+      };
       hook.stir = (x, y, z, count) => void stir(glow, 99, time, 1, count, x, y, z, 0.6, 0.2, Math.random);
       hook.unlog = (id) => {
         delete book.found[id];
@@ -956,13 +974,44 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           Math.random,
         );
       }
+      // (how fast the swimmer is going, by where they were a frame ago; a jump to a viewpoint is not swimming)
+      let speed = dt > 0 ? Math.hypot(camera.x - was[0]!, camera.y - was[1]!, camera.z - was[2]!) / dt : 0;
+      if (speed > 60) speed = 0;
+      // The sea answers what moves through it. Plants lean away from the swimmer and from the whale (a
+      // photograph holds them as they were; the tour's camera is no swimmer and moves nothing), and where the
+      // water is driven at the seabed the silt comes up.
+      if (tuning.stirred && !shots.on) {
+        const stirs = renderer.scene.stirData;
+        swimmerStirs(stirs, trail, camera, time, dived && !menu.home && tour < 0 ? 1 : 0);
+        // (she is long: her chest and her tail stock each move their own water)
+        [3.4, -3.2].forEach((along, i) => {
+          if (her)
+            setStir(
+              stirs,
+              3 + i,
+              her[0]! + her[3]! * along,
+              her[1]! + her[4]! * along,
+              her[2]! + her[5]! * along,
+              4.3 - i,
+            );
+          else setStir(stirs, 3 + i, 0, 0, 0, 0);
+        });
+        if (collision && dived && !menu.open && tour < 0) {
+          const free = 1 - body.equip;
+          const [kick, wash] = breathing ? [body.swim * free, body.throttle] : [0, 0];
+          const pull = breathing ? body.swim * strokePull(body.phase) * free : 0;
+          stirSeabed(silt, collision, camera, time, dt, kick, pull, wash, speed, Math.random);
+        }
+        if (silt.fresh) {
+          renderer.setSilt(silt.data, silt.next, silt.fresh);
+          silt.fresh = 0;
+        }
+      }
+      renderer.silt = tuning.stirred && time - silt.latest < SILT_LIFE + 0.5;
       // the glow: where there is any (by moonlight, a trace at dusk), what moves the water lights it up
       if (tuning.glow && mood.glow > 0) {
         const still = shots.on ? 0 : dt;
         const free = 1 - body.equip;
-        // (how fast the swimmer is going, by where they were a frame ago; a jump to a viewpoint is not swimming)
-        let speed = dt > 0 ? Math.hypot(camera.x - was[0]!, camera.y - was[1]!, camera.z - was[2]!) / dt : 0;
-        if (speed > 60) speed = 0;
         if (dived && !menu.open && tour < 0) {
           const [pull, scull] = [body.swim * strokePull(body.phase) * free, body.scull * (1 - body.swim) * free];
           const hands = breathing ? body.hands : [];

@@ -18,7 +18,8 @@ const TYPES = {
   mat4x4f: { align: 16, size: 64 },
 } as const;
 
-export type FieldType = keyof typeof TYPES;
+/** A plain type, or so many vec4f in a row. */
+export type FieldType = keyof typeof TYPES | `array<vec4f, ${number}>`;
 export type Fields = Record<string, FieldType>;
 
 export interface Struct<F extends Fields = Fields> {
@@ -43,7 +44,8 @@ export function struct<const F extends Fields>(name: string, fields: F): Struct<
   let end = 0;
   let align = 1;
   for (const [key, type] of Object.entries(fields)) {
-    const layout = TYPES[type];
+    const many = /^array<vec4f, (\d+)>$/.exec(type);
+    const layout = many ? { align: 16, size: 16 * +many[1]! } : TYPES[type as keyof typeof TYPES];
     if (!layout) throw new Error(`struct ${name}: field ${key} has unsupported type ${String(type)}`);
     const start = roundUp(end, layout.align);
     offset[key] = start;

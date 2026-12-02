@@ -93,6 +93,41 @@ fn sparkFragment(v: SpriteVarying) -> @location(0) vec4f {
   return vec4f(c * (point * point + around * around * .3) * v.data.x * MOOD_GLOW * MOOD_GLOW, 0.);
 }
 
+// Silt (life/silt.ts): a puff off the seabed. began: where, and when (scene time). went: the way it was thrown,
+// and a number of its own. It is slowed by the water at once, spreads, drifts with the current and thins away;
+// what shows it is the light of the place it is in.
+const SILT_LIFE = 5.5;
+@vertex
+fn siltVertex(@builtin(vertex_index) index: u32, @location(0) began: vec4f, @location(1) went: vec4f) -> SpriteVarying {
+  var o: SpriteVarying; let q = corner(index);
+  let age = frame.time - began.w; let own = went.w;
+  let life = SILT_LIFE * (.55 + .45 * own);
+  // (in a moment that has been run back to before it began, or after it has settled, it is nowhere)
+  let there = step(0., age) * step(age, life); let k = clamp01(age / life);
+  var p = began.xyz + went.xyz * (1. - exp(-1.5 * age)) / 1.5 + vec3f(.05, -.004 * age, .03) * age;
+  p += vec3f(sin(age * .9 + own * 40.), .2 * sin(age * .6 + own * 11.), cos(age * .7 + own * 70.)) * .05 * age;
+  let size = (.2 + .3 * own) * (.6 + 2.6 * sqrt(k)) * there;
+  p.y += size * .5; // (it swells upwards from the ground it lies on, not down into it)
+  let world = p + (frame.right * q.x + frame.up * q.y) * size;
+  o.clip = frame.viewProj * vec4f(world, 1.); o.uv = q; o.world = p;
+  // there at once, thinning as it spreads; and not in the swimmer's face
+  let d = length(p - frame.camPos);
+  o.data = vec4f(smoothRamp(0., .1, k) * pow(1. - k, 1.3) * smoothRamp(.35, 1.2, d), own, shadow1(p + vec3f(0., .25, 0.)), age);
+  return o;
+}
+
+@fragment
+fn siltFragment(v: SpriteVarying) -> @location(0) vec4f {
+  // a cloud, not a disc: its edge is broken up by the rock's own grain, which creeps as the cloud ages
+  let grain = textureSample(detailTexture, repeatSampler, v.uv * .13 + vec2f(v.data.y * 7.3 + v.data.w * .008, v.data.y * 3.1));
+  let cloud = smoothRamp(1., .1, length(v.uv) + (grain.a - .5) * .7 + (grain.b - .5) * .3);
+  let zone = zoneAt(v.world); let around = volume(v.world + vec3f(0., .5, 0.));
+  let light = sunlight(v.world.y, zone) * (.15 + .85 * v.data.z) * .55 + ambient(v.world, vec3f(0., 1., 0.), around.g, zone) * 1.1 + lampGlow(v.world) * .9;
+  let alpha = cloud * cloud * v.data.x * .78;
+  let c = applyFog(vec3f(.7, .64, .52) * light, v.world, zone);
+  return vec4f(min(max(c * alpha, vec3f(0.)), vec3f(20.)), alpha);
+}
+
 // seed: a random point in a unit cube, and a random size in w
 @vertex
 fn snowVertex(@builtin(vertex_index) index: u32, @location(0) seed: vec4f) -> SpriteVarying {

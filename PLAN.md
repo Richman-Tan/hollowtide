@@ -322,3 +322,70 @@ her body, the shader numbers held equal). In a browser: each sight logged by swi
 the card, the page and the book after a reload; sparks counted by moonlight and at noon; the whale found by
 pointing the camera at where the page says she is, at twenty moments of a pass, each tested against the rock.
 Sound is checked for being asked for at the right moments; how it sounds is for ears.
+
+## Stage IV: sharks, and a sea that answers (planned 2026-12-03, after version 1.4.1)
+
+By 1.4 there are things to find, and nothing that takes notice of the swimmer: plants and sand do not know
+anyone is there. And the canyon floors, where most of a dive is spent, have no animal of their own (the whale
+stays above thirty metres, the mantas and the turtles keep to open water). Two things, then: a sea that answers
+what moves through it, and sharks. Neither is in the original, so both are absent in the faithful tuning.
+
+One rule from the whale, for everything here: movement has to be seen. Nothing in this stage glides.
+
+| # | Scope | Exit test |
+|---|---|---|
+| 20 | **The sea answers**: plants lean away from what stirs the water and spring back, schools open for the whale as they do for the swimmer, silt comes up off the seabed | Kelp with a thing in it is another picture than without; silt under a swimmer kicking along the bottom and none in open water; the faithful tuning draws what it drew, to the pixel |
+| 21 | **Reef sharks**, three, on a circuit of the canyons | Each is where the page thinks it is, never in rock, at every moment of a lap; they keep clear of the swimmer |
+| 22 | **Nurse sharks**, asleep in a pile | The pile lies on the floor in a sheltered place; it is found by going there; it cannot be swum through |
+| 23 | Words, pictures, numbers | The whole suite; the size budget set to what the stage came to |
+
+### 20. The sea answers
+
+- **What stirs the water** is one small block of numbers every scene shader is given, beside the lamp: up to
+  eight things, each a place and a reach. The swimmer, two points of the swimmer's own wake (where they were a
+  moment ago, and a moment before that), the whale's chest and tail stock, the sharks.
+- **Plants** are pushed out along the line from whatever stirs within reach of them, the more the higher above
+  their root. The last point of the wake draws in a little where the others push: what was parted closes behind
+  the swimmer and overshoots, which is the spring.
+- **Fish** already open for the swimmer. The same line now opens a school for the whale and the sharks.
+- **Silt** is a ring of puffs like the glow's sparks: each a closed-form rise, spread and settling from where and
+  when it began. One starts where the water is driven at ground that faces up (found by marching down the
+  collision field): under the fins on a kick, the hands on a pull, in the scooter's wash, behind a swimmer who
+  skims the bottom. Drawn in the light of the place it is in.
+
+### 21. Reef sharks
+
+- **Three blacktip reef sharks**, a metre and a half long, sculpted the way the turtle and the whale are.
+- **Their circuit.** The world was laid out with clearings that make a ring: down the main canyon, through the
+  great arch, round the south basin, up the west canyon, through the second arch and back to the hall. A way
+  round it a couple of metres off the floor is charted when the world is made: a search over the collision field
+  from each of those places to the next, smoothed, moved off any stalk of kelp, and checked again at a shark's
+  width. With no way round they stay away, as the whale does.
+- **How they move.** The whole body swings in a wave that grows to the tail, the head answering the other way,
+  and the beat is tied to the distance covered: a faster shark beats faster. They weave, bank into turns, change
+  places, and now and then one puts on a burst. Two travel together, the third alone half a circuit behind.
+- **They take notice.** Within a few metres of the swimmer a shark veers off and speeds up. A calm animal that
+  keeps its distance.
+- They stir the glow, part the kelp they pass and split the schools. A new sight in the logbook.
+
+### 22. Nurse sharks
+
+- A pile of three or four, lying across one another on the sand in a sheltered place: the same sculpting with
+  other numbers (broad flat head, barbels, fins set far back), the same shader.
+- **Where**: chosen when the world is made, from a short list of sheltered floors: level, rock over it or beside
+  it, no kelp, none of the scattered rocks and sponges in the way.
+- **Not statues.** Their gills pump and their tails sway. Come close and the top one lifts its head and sweeps
+  its tail, and the silt goes up round the pile. A second new sight: the book goes to eighteen.
+
+### What it will cost
+
+About 18 KiB by estimate against 2.5 of room. The budget is raised to what the stage comes to, with the reason
+written in `tools/build.mjs`.
+
+### Verification
+
+Unit tests for what is pure: the wake's points (no jump), the silt (only over ground that faces up, the more the
+nearer), the circuit on a made-up seabed, the sharks on it, the resting place. In a browser: kelp and a school
+with a thing among them and without; silt counted along the bottom and in open water; each shark found by
+pointing the camera at where the page says it is, each tested against the rock; both sights logged by swimming
+to them. How it moves is judged from sheets of frames and clips: it is for eyes.

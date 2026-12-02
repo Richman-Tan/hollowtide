@@ -41,11 +41,11 @@ export interface Glow {
   readonly owed: number[];
 }
 
-/** A ring in which every place holds a spark that burnt out long ago. */
-export function createGlow(): Glow {
-  const data = new Float32Array(SPARKS * FLOATS);
+/** A ring in which every place holds a spark that burnt out long ago. (The silt's ring is one too: life/silt.ts.) */
+export function createGlow(places = SPARKS): Glow {
+  const data = new Float32Array(places * FLOATS);
   for (let i = 3; i < data.length; i += FLOATS) data[i] = -1e9;
-  return { data, next: 0, fresh: SPARKS, latest: -1e9, byHand: 0, total: 0, owed: [] };
+  return { data, next: 0, fresh: places, latest: -1e9, byHand: 0, total: 0, owed: [] };
 }
 
 /** Lets one spark go at a place, the water there moving a given way. */
@@ -70,9 +70,10 @@ export function spark(
   data[i + 5] = vy;
   data[i + 6] = vz;
   data[i + 7] = random();
-  glow.next = (glow.next + 1) % SPARKS;
+  const places = data.length / FLOATS;
+  glow.next = (glow.next + 1) % places;
   glow.total++;
-  glow.fresh = Math.min(SPARKS, glow.fresh + 1);
+  glow.fresh = Math.min(places, glow.fresh + 1);
   glow.latest = time;
 }
 
@@ -118,7 +119,7 @@ export function stir(
 }
 
 /** A point given in the swimmer's own frame (right, up, ahead of the eye), in the world. */
-const from = (camera: Camera, right: number, up: number, ahead: number, out: number[]) => {
+export const from = (camera: Camera, right: number, up: number, ahead: number, out: number[]) => {
   out[0] = camera.x + camera.rx * right + camera.ux * up + camera.fx * ahead;
   out[1] = camera.y + camera.uy * up + camera.fy * ahead;
   out[2] = camera.z + camera.rz * right + camera.uz * up + camera.fz * ahead;

@@ -6,6 +6,9 @@
 override ROWS: f32 = 7.; // vertex pairs along the blade: 9 up close, 5 mid-range, 3 far away and in the shadow bake
 override FAR: f32 = 150.; // distance at which the blade has faded out, in metres
 override SMOOTH_BEND: bool = false; // see where the blade's arc is worked out
+// Not in the original (0 there, and in the shadow bake): how many of the things that stir the water (render/stir.ts)
+// a plant answers. It leans out of their way, the more the higher above its root, and comes back when they have gone.
+override STIRS: u32 = 0u;
 
 struct LeafInstance {
   @location(0) base: vec4f, // root position, length
@@ -102,6 +105,19 @@ fn leafVertex(@builtin(vertex_index) index: u32, leaf: LeafInstance) -> LeafVary
   p += N2 * ruffle;
   let drift = sway(leaf.base.xz, rootHeight + (p.y - leaf.base.y), t);
   p.x += drift.x; p.z += drift.y;
+  if (STIRS > 0u && rootDistance < 70.) {
+    // What is within a thing's reach is moved out along the line from it, the nearest the furthest (as the fish
+    // are: the order of things along a line is kept); a negative reach draws in instead, a third as hard. The
+    // foot of a plant stays where it is rooted.
+    let limber = clamp01((rootHeight + (p.y - leaf.base.y)) / 1.4);
+    var moved = vec3f(0.);
+    for (var i = 0u; i < STIRS; i++) {
+      let thing = stir.things[i]; let reach = abs(thing.w);
+      let away = p - thing.xyz; let d = length(away); let gap = max(reach - d, 0.);
+      moved += away / max(d, .001) * (gap * gap / max(reach, .001)) * select(-.16, .5, thing.w > 0.);
+    }
+    p += moved * limber * limber;
+  }
   o.clip = frame.viewProj * vec4f(p, 1.); o.world = p; o.normal = normalize(N2 + side * u * .55 - T * cos(v * 10. + s2 * 30. + t * .6) * u * .7 * nearK); o.uv = vec2f(u, v);
   o.color = color; o.look = look; o.seeds = vec2f(s1, s2); o.sparkle = sparkle;
   return o;

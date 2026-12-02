@@ -64,6 +64,9 @@ export interface Renderer {
   setSparks(data: Float32Array, next: number, fresh: number): void;
   /** Whether the ring of sparks is drawn (it need not be once the last has burnt out, nor in daylight). */
   sparks: boolean;
+  /** The same for the silt off the seabed (life/silt.ts). */
+  setSilt(data: Float32Array, next: number, fresh: number): void;
+  silt: boolean;
   /** Puts jellyfish in the water: eight floats each (src/world/jellies.ts). */
   setJellies(instances: Float32Array): void;
   /** The jellyfish that were put in, or none. */
@@ -140,6 +143,13 @@ export async function createRenderer(
     set sparks(on) {
       sceneDraw.sparks = on;
     },
+    setSilt: (data, next, fresh) => sceneDraw.setSilt(data, next, fresh),
+    get silt() {
+      return sceneDraw.silt;
+    },
+    set silt(on) {
+      sceneDraw.silt = on;
+    },
     jellies: null,
     setJellies(instances) {
       renderer.jellies = instances;
@@ -215,6 +225,7 @@ export async function createRenderer(
       writeFrame(scene.frameData, renderer.camera, targets.width, targets.height, time, renderer.detail);
       if (renderer.exposure !== 1) scene.frameData[Frame.at.exposure] *= renderer.exposure;
       queue.writeBuffer(scene.lampBuffer, 0, scene.lampData);
+      queue.writeBuffer(scene.stirBuffer, 0, scene.stirData);
       queue.writeBuffer(scene.frameBuffer, 0, scene.frameData);
       const encoder = device.createCommandEncoder();
       const stamps = timer.begin();

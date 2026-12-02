@@ -1,10 +1,12 @@
-// What every scene shader binds: the frame block, three samplers, the five shared textures and the lamp.
+// What every scene shader binds: the frame block, three samplers, the five shared textures, the lamp and what
+// stirs the water.
 import type { Quality } from '../config/quality';
 import { group } from '../gpu/bindings';
 import { DEPTH, HDR, type Gpu } from '../gpu/context';
 import { NX, NY, NZ } from '../world/grid';
 import { createFrameData, Frame } from './frame';
 import { createLampData, Lamp } from './lamp';
+import { createStirData, Stir } from './stir';
 
 export const SceneGroup = group(0, {
   frame: Frame,
@@ -17,6 +19,7 @@ export const SceneGroup = group(0, {
   volumeTexture: 'texture_3d<f32>',
   groundMap: 'texture_2d<f32>',
   lamp: Lamp, // the swimmer's light (render/lamp.ts)
+  stir: Stir, // what moves the water (render/stir.ts)
 });
 
 export const DETAIL_SIZE = 1024;
@@ -31,6 +34,9 @@ export interface Scene {
   /** The lamp block (render/lamp.ts), uploaded with every frame. */
   readonly lampData: Float32Array;
   readonly lampBuffer: GPUBuffer;
+  /** What stirs the water (render/stir.ts), uploaded with every frame. */
+  readonly stirData: Float32Array;
+  readonly stirBuffer: GPUBuffer;
   readonly linearSampler: GPUSampler;
   readonly repeatSampler: GPUSampler;
   readonly shadowSampler: GPUSampler;
@@ -123,6 +129,13 @@ export function createScene(gpu: Gpu, quality: Quality): Scene {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   queue.writeBuffer(lampBuffer, 0, lampData);
+  const stirData = createStirData();
+  const stirBuffer = device.createBuffer({
+    label: 'stir',
+    size: Stir.size,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  queue.writeBuffer(stirBuffer, 0, stirData);
 
   const layout = SceneGroup.layout(device);
   const bind = (frame: GPUBuffer, shadow: GPUTexture) =>
@@ -137,6 +150,7 @@ export function createScene(gpu: Gpu, quality: Quality): Scene {
       volumeTexture: volume.createView(),
       groundMap: groundMap.createView(),
       lamp: { buffer: lampBuffer },
+      stir: { buffer: stirBuffer },
     });
 
   return {
@@ -146,6 +160,8 @@ export function createScene(gpu: Gpu, quality: Quality): Scene {
     frameBuffer,
     lampData,
     lampBuffer,
+    stirData,
+    stirBuffer,
     linearSampler,
     repeatSampler,
     shadowSampler,

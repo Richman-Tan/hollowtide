@@ -26,6 +26,8 @@ import {
 } from '../world';
 import { BREATH_BUBBLES } from '../../body/breath';
 import { SPARKS } from '../../life/glow';
+import { OWN_STIRS, STIRS } from '../stir';
+import { PUFFS } from '../../life/silt';
 
 /** How far each thing is drawn, in metres from the camera to the nearest edge of its cell (see also Tuning). */
 const TERRAIN_DISTANCE = 240;
@@ -77,6 +79,9 @@ export interface ScenePass {
    */
   setSparks(data: Float32Array, next: number, fresh: number): void;
   sparks: boolean;
+  /** The same for the silt (life/silt.ts: a ring of PUFFS). */
+  setSilt(data: Float32Array, next: number, fresh: number): void;
+  silt: boolean;
   /**
    * Makes the shaders again, in the light now set (gpu/shader.ts). Resolves when they are ready with a function
    * that puts them to use: the renderer calls those of all its passes together, so that no frame is drawn half
@@ -90,6 +95,8 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
   const { leafNear: LEAF_NEAR, leafMid: LEAF_MID, leafFar: LEAF_FAR, smallLeafDistance: SMALL_LEAF_DISTANCE } = tuning;
   const rockFade = tuning.rockFade;
   const SMOOTH_BEND = tuning.smoothBend ? 1 : 0;
+  // what plants lean away from (render/stir.ts): everything that stirs the water, or on Low only the swimmer
+  const answered = tuning.stirred ? (quality.low ? OWN_STIRS : STIRS) : 0;
   const { device } = gpu;
   // (all of the pipelines, made from the shaders as they are in the light now set)
   const build = () => {
@@ -156,10 +163,10 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
         buffers: creatureBuffers,
         vertexConstants: { PART: tuning.fishPart },
       }),
-      leaf('leaf near', { ROWS: 9, FAR: LEAF_FAR, SMOOTH_BEND }),
-      leaf('leaf mid', { ROWS: 5, FAR: LEAF_FAR, SMOOTH_BEND }),
+      leaf('leaf near', { ROWS: 9, FAR: LEAF_FAR, SMOOTH_BEND, STIRS: answered }),
+      leaf('leaf mid', { ROWS: 5, FAR: LEAF_FAR, SMOOTH_BEND, STIRS: answered }),
       leaf('leaf far', { ROWS: 3, FAR: LEAF_FAR, SMOOTH_BEND }),
-      leaf('leaf small', { ROWS: 3, FAR: SMALL_LEAF_DISTANCE, SMOOTH_BEND }),
+      leaf('leaf small', { ROWS: 3, FAR: SMALL_LEAF_DISTANCE, SMOOTH_BEND, STIRS: answered }),
       pipeline('bubbles', spritesModule, 'bubbleVertex', 'bubbleFragment', { ...sprite, blend: PREMULTIPLIED }),
       pipeline('glints', leafModule, 'glintVertex', 'glintFragment', {
         ...sprite,
@@ -178,6 +185,7 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
         constants: { OWN: 1 },
       }),
       pipeline('sparks', spritesModule, 'sparkVertex', 'sparkFragment', { ...sprite, blend: ADDITIVE }),
+      pipeline('silt', spritesModule, 'siltVertex', 'siltFragment', { ...sprite, blend: PREMULTIPLIED }),
     ]);
   };
   let [
@@ -196,6 +204,7 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
     snow,
     ownBubbles,
     sparks,
+    silt,
   ] = await build();
 
   const ownBuffer = device.createBuffer({
@@ -203,28 +212,44 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
     size: BREATH_BUBBLES * 32,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
-  const sparkBuffer = device.createBuffer({
-    label: 'sparks',
-    size: SPARKS * 32,
-    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-  });
-  /** the ring of sparks has something in it to draw */
-  let alight = false;
+  /** A ring of particles on the GPU (eight floats each), and the sending of its new ones. */
+  const ring = (label: string, places: number) => {
+    const buffer = device.createBuffer({
+      label,
+      size: places * 32,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    return {
+      buffer,
+      /** it has something in it to draw */
+      on: false,
+      send(data: Float32Array, next: number, fresh: number) {
+        // the new ones are the last `fresh` places before `next`, round the ring: one stretch, or two
+        const first = (next - fresh + places) % places;
+        const count = Math.min(fresh, places - first);
+        gpu.queue.writeBuffer(buffer, first * 32, data, first * 8, count * 8);
+        if (count < fresh) gpu.queue.writeBuffer(buffer, 0, data, 0, (fresh - count) * 8);
+        this.on = true;
+      },
+    };
+  };
+  const sparkRing = ring('sparks', SPARKS);
+  const siltRing = ring('silt', PUFFS);
   return {
+    get silt() {
+      return siltRing.on;
+    },
+    set silt(on) {
+      siltRing.on = on;
+    },
+    setSilt: (data, next, fresh) => siltRing.send(data, next, fresh),
     get sparks() {
-      return alight;
+      return sparkRing.on;
     },
     set sparks(on) {
-      alight = on;
+      sparkRing.on = on;
     },
-    setSparks(data, next, fresh) {
-      // the new ones are the last `fresh` places before `next`, round the ring: one stretch, or two
-      const first = (next - fresh + SPARKS) % SPARKS;
-      const count = Math.min(fresh, SPARKS - first);
-      gpu.queue.writeBuffer(sparkBuffer, first * 32, data, first * 8, count * 8);
-      if (count < fresh) gpu.queue.writeBuffer(sparkBuffer, 0, data, 0, (fresh - count) * 8);
-      alight = true;
-    },
+    setSparks: (data, next, fresh) => sparkRing.send(data, next, fresh),
     relight: async () => {
       const next = await build();
       return () =>
@@ -244,6 +269,7 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
           snow,
           ownBubbles,
           sparks,
+          silt,
         ] = next);
     },
     setOwnBubbles: (data) => gpu.queue.writeBuffer(ownBuffer, 0, data),
@@ -356,6 +382,11 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
         pass.setVertexBuffer(0, ownBuffer);
         pass.draw(4, BREATH_BUBBLES);
       }
+      if (siltRing.on && !skipped('silt')) {
+        pass.setPipeline(silt);
+        pass.setVertexBuffer(0, siltRing.buffer);
+        pass.draw(4, PUFFS);
+      }
       if (!skipped('glints')) {
         pass.setPipeline(glints);
         pass.setVertexBuffer(0, world.glints.buffer);
@@ -366,9 +397,9 @@ export async function createScenePass(gpu: Gpu, scene: Scene, quality: Quality, 
         pass.setVertexBuffer(0, world.snow.buffer);
         pass.draw(4, world.snow.count);
       }
-      if (alight && !skipped('sparks')) {
+      if (sparkRing.on && !skipped('sparks')) {
         pass.setPipeline(sparks);
-        pass.setVertexBuffer(0, sparkBuffer);
+        pass.setVertexBuffer(0, sparkRing.buffer);
         pass.draw(4, SPARKS);
       }
     },
