@@ -155,25 +155,40 @@ export function kelpSquares(kelp: Float32Array): Map<number, number[]> {
   return squares;
 }
 
-/** Does a column of kelp stand within `reach` metres of a point, at that point's depth? */
-export function inKelp(
+/**
+ * The column of kelp nearest a point among those within `reach` metres of it (up to six), at that point's
+ * depth: where it starts in `kelp`, or -1 if there is none.
+ */
+export function kelpNear(
   kelp: Float32Array,
   squares: Map<number, number[]>,
   x: number,
   y: number,
   z: number,
   reach: number,
-): boolean {
+): number {
+  let [nearest, least] = [-1, reach];
   for (let dx = -SQUARE; dx <= SQUARE; dx += SQUARE) {
     for (let dz = -SQUARE; dz <= SQUARE; dz += SQUARE) {
       for (const i of squares.get(square(x + dx, z + dz)) ?? []) {
         if (y < kelp[i + 1]! - 1 || y > kelp[i + 1]! + kelp[i + 3]! + 1.5) continue;
-        if (Math.hypot(kelp[i]! - x, kelp[i + 2]! - z) < reach) return true;
+        const d = Math.hypot(kelp[i]! - x, kelp[i + 2]! - z);
+        if (d < least) [nearest, least] = [i, d];
       }
     }
   }
-  return false;
+  return nearest;
 }
+
+/** Does a column of kelp stand within `reach` metres of a point, at that point's depth? */
+export const inKelp = (
+  kelp: Float32Array,
+  squares: Map<number, number[]>,
+  x: number,
+  y: number,
+  z: number,
+  reach: number,
+): boolean => kelpNear(kelp, squares, x, y, z, reach) >= 0;
 
 /** Is there water for a turtle all the way round a loop: no rock, and no kelp to swim through? */
 function clearLoop(

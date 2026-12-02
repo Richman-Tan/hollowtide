@@ -1,5 +1,6 @@
 // The main thread's side of world generation: the density field on the GPU, then everything else in two workers.
 import type { BodyMeshes } from '../body/meshes';
+import type { Patrol } from '../life/patrol';
 import type { TurtleMesh } from '../life/turtle';
 import type { Level } from '../config/quality';
 import type { CollisionField } from './collision';
@@ -17,6 +18,9 @@ export interface Generated {
   /** the turtle's mesh, which comes with the body, and the whale's */
   turtle: Promise<TurtleMesh>;
   whale: Promise<TurtleMesh>;
+  /** the reef sharks' mesh, and their circuit of this world (null: there is no way round it) */
+  shark: Promise<TurtleMesh>;
+  patrol: Promise<Patrol | null>;
   /**
    * What the camera collides with. Nothing draws it, so the generator works it out after it has handed the
    * world over, and it arrives a moment later (about a tenth of a second).
@@ -36,7 +40,10 @@ export interface GenerateOptions {
   seed?: number;
 }
 
-type Results = Extract<FromWorker, { type: 'setPieces' | 'body' | 'whale' | 'world' | 'collision' }>;
+type Results = Extract<
+  FromWorker,
+  { type: 'setPieces' | 'body' | 'whale' | 'sharks' | 'world' | 'collision' | 'patrol' }
+>;
 
 /**
  * Runs one job in a worker of its own. `start` is called when the worker is up and sends it its job; each
@@ -64,8 +71,10 @@ function run(
         case 'setPieces':
         case 'body':
         case 'whale':
+        case 'sharks':
         case 'world':
         case 'collision':
+        case 'patrol':
           // the marks named hollowtide:… are how the benchmark sees where loading time goes
           performance.mark('hollowtide:' + data.type);
           onResult(data);
@@ -108,6 +117,8 @@ export async function generateWorld(
   const body = deferred<BodyMeshes>();
   const turtle = deferred<TurtleMesh>();
   const whale = deferred<TurtleMesh>();
+  const shark = deferred<TurtleMesh>();
+  const patrol = deferred<Patrol | null>();
 
   // both workers start at once: one builds the meshes straight away, the other waits for the density field
   const workers = [createWorker(), createWorker()] as const;
@@ -126,6 +137,8 @@ export async function generateWorld(
       body.resolve(result.body);
       turtle.resolve(result.turtle);
     } else if (result.type === 'whale') whale.resolve(result.whale);
+    else if (result.type === 'sharks') shark.resolve(result.shark);
+    else if (result.type === 'patrol') patrol.resolve(result.patrol);
     else if (result.type === 'world') grown.resolve(result.world);
     else collision.resolve(result.collision);
   };
@@ -157,6 +170,8 @@ export async function generateWorld(
     body: body.promise,
     turtle: turtle.promise,
     whale: whale.promise,
+    shark: shark.promise,
+    patrol: patrol.promise,
     collision: collision.promise,
   };
 }

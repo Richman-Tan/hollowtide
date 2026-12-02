@@ -32,6 +32,8 @@ export interface Tuning {
   readonly glow: boolean;
   /** a whale and her calf pass through now and then (the original has none) */
   readonly whale: boolean;
+  /** three reef sharks go round the canyons (the original has none) */
+  readonly sharks: boolean;
   /** fish keep clear of the swimmer within this many metres, a school opening to let them through (0: they do not) */
   readonly fishPart: number;
   /**
@@ -56,6 +58,7 @@ export const FAITHFUL: Tuning = {
   turtles: false,
   glow: false,
   whale: false,
+  sharks: false,
   fishPart: 0,
   stirred: false,
 };
@@ -75,6 +78,7 @@ export const TUNED: Tuning = {
   turtles: true,
   glow: true,
   whale: true,
+  sharks: true,
   fishPart: 3.6,
   stirred: true,
 };

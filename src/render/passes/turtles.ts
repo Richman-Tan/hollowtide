@@ -1,4 +1,4 @@
-// Sculpted animals (the sea turtles, the whale): one mesh, drawn once for each of a handful of instances. Where
+// Sculpted animals (the sea turtles, the whale, the sharks): one mesh, drawn once for each of a handful of instances. Where
 // each is and how it moves is its shader's business (shaders/turtle.wgsl, shaders/whale.wgsl).
 import { BODY_VERTEX_BYTES } from '../../body/sculpt';
 import type { Quality } from '../../config/quality';
@@ -6,6 +6,7 @@ import { DEPTH, HDR, type Gpu } from '../../gpu/context';
 import { shaderModule } from '../../gpu/shader';
 import type { TurtleMesh } from '../../life/turtle';
 import turtleSource from '../../shaders/turtle.wgsl';
+import sharkSource from '../../shaders/shark.wgsl';
 import whaleSource from '../../shaders/whale.wgsl';
 import { SceneGroup, type Scene } from '../scene';
 
@@ -47,6 +48,8 @@ export const createTurtles = (gpu: Gpu, scene: Scene, quality: Quality): Promise
   createSculpted(gpu, scene, quality, 'turtle', turtleSource, 2);
 export const createWhales = (gpu: Gpu, scene: Scene, quality: Quality): Promise<Turtles> =>
   createSculpted(gpu, scene, quality, 'whale', whaleSource, 3);
+export const createSharks = (gpu: Gpu, scene: Scene, quality: Quality): Promise<Turtles> =>
+  createSculpted(gpu, scene, quality, 'shark', sharkSource, 3);
 
 /** @param vectors how many vec4f an animal's own numbers are */
 async function createSculpted(

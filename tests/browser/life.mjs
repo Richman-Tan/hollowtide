@@ -22,6 +22,8 @@ for (const tuning of ['tuned', 'faithful']) {
       check(count === 0 && turtles === 0, 'faithful: no jellyfish and no turtles (the original has none)');
       const passage = await chrome.page.evaluate(() => window.__hollowtide.passage());
       check(passage === 0, 'faithful: and no whale');
+      const sharks = await chrome.page.evaluate(() => window.__hollowtide.sharks());
+      check(sharks === null, 'faithful: and no sharks');
       continue;
     }
     check(count > 60, `tuned: ${count} jellyfish in the water`);
@@ -119,6 +121,79 @@ for (const tuning of ['tuned', 'faithful']) {
       `from fifteen metres off her side she fills the middle of the picture, at four moments (${drawn.changed.map((share) => (share * 100).toFixed(0) + ' %').join(', ')})`,
     );
     check(drawn.same, 'and when she is not here the picture is the same to the bit with her left out');
+
+    // ---- the reef sharks: a circuit of the canyons, and at forty moments of a lap each of the three in open
+    // water from snout to tail, clear of every stalk of kelp
+    const round = await chrome.page.evaluate(() => {
+      const h = window.__hollowtide;
+      const way = h.patrol();
+      if (!way) return null;
+      const length = way.length / 4 - 1;
+      const kelp = h.kelp();
+      let [rock, stalk, bad, deepest, shallowest] = [-99, 99, 0, 0, -99];
+      const lap = length / 1.35;
+      for (let k = 0; k < 40; k++) {
+        for (const s of h.sharks(3 + (k / 40) * lap)) {
+          if (s.some((v) => !Number.isFinite(v)) || Math.abs(Math.hypot(s[3], s[4], s[5]) - 1) > 1e-3) bad++;
+          [deepest, shallowest] = [Math.min(deepest, s[1]), Math.max(shallowest, s[1])];
+          for (const along of [-0.9, 0, 0.9]) {
+            const [x, y, z] = [s[0] + s[3] * along, s[1] + s[4] * along, s[2] + s[5] * along];
+            rock = Math.max(rock, h.harness.rockAt(x, y, z));
+            for (let i = 0; i < kelp.length; i += 4)
+              if (y > kelp[i + 1] - 0.5 && y < kelp[i + 1] + kelp[i + 3])
+                stalk = Math.min(stalk, Math.hypot(kelp[i] - x, kelp[i + 2] - z));
+          }
+        }
+      }
+      return { length, rock, stalk, bad, deepest, shallowest };
+    });
+    check(
+      !!round && round.length > 250,
+      `tuned: the reef sharks have a circuit of the canyons, ${round?.length} m round`,
+    );
+    check(
+      !!round && round.bad === 0 && round.rock < -0.3 && round.stalk > 0.25,
+      `at forty moments of a lap the three keep ${(-round?.rock).toFixed(2)} m and more of water round them, and ${round?.stalk.toFixed(2)} m from any stalk of kelp`,
+    );
+    check(
+      !!round && round.deepest > -48 && round.shallowest < -34,
+      `they keep to the canyon floors (between ${round?.deepest.toFixed(0)} and ${round?.shallowest.toFixed(0)} m)`,
+    );
+    // each is drawn where the page says it is
+    const sharks = await chrome.page.evaluate(async () => {
+      const h = window.__hollowtide;
+      const pixels = async (png) => {
+        const bitmap = await createImageBitmap(await (await fetch(png)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        const side = Math.floor(bitmap.height / 3);
+        return context.getImageData((bitmap.width - side) >> 1, side, side, side).data;
+      };
+      const changed = [];
+      for (const [which, at] of [
+        [0, 20],
+        [1, 75],
+        [2, 140],
+      ]) {
+        const s = h.sharks(at)[which];
+        // from two metres above it: nothing but water is in between
+        const pose = [s[0] + 0.05, s[1] + 2, s[2], s[0], s[1], s[2]];
+        const withIt = await pixels(h.harness.capture(pose, at).png);
+        h.harness.skipDraws('sharks');
+        const without = await pixels(h.harness.capture(pose, at).png);
+        h.harness.skipDraws();
+        let n = 0;
+        for (let i = 0; i < withIt.length; i += 4)
+          if (Math.abs(withIt[i] - without[i]) + Math.abs(withIt[i + 1] - without[i + 1]) > 10) n++;
+        changed.push(n / (withIt.length / 4));
+      }
+      return changed;
+    });
+    check(
+      sharks.every((share) => share > 0.05),
+      `from two metres above, each is in the middle of the picture (${sharks.map((share) => (share * 100).toFixed(0) + ' %').join(', ')} of it)`,
+    );
 
     // ---- looking at the biggest of them, from each of four sides: drawn, and only ever adding light
     const seen = await chrome.page.evaluate(async () => {

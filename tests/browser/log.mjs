@@ -269,6 +269,20 @@ try {
     `a swimmer put in the middle of her is ${off.toFixed(1)} m from her spine a moment later: outside her`,
   );
   await chrome.page.evaluate(() => window.__hollowtide.whale(-200)); // (and away she goes: the rest is not about her)
+  // the reef sharks, on their circuit: asked where the one that goes alone is, and gone to. Not found with it
+  // below and behind; found looking down at it from near by.
+  await chrome.page.evaluate(() => window.__hollowtide.unlog('reef')); // (one may have happened by already)
+  const loner = async () => (await chrome.page.evaluate(() => window.__hollowtide.sharks()))[2];
+  let shark = await loner();
+  await go([shark[0], shark[1] + 4, shark[2]], [shark[0], shark[1] + 14, shark[2] + 0.1]);
+  await wait(900);
+  const sharkBehind = (await found()).includes('reef');
+  shark = await loner();
+  await go([shark[0] + shark[3] * 2, shark[1] + 4.5, shark[2] + shark[5] * 2], shark);
+  check(
+    !sharkBehind && (await logged('reef')),
+    'reef sharks: not in the book with one below and behind, in it looking down at one from near by',
+  );
 
   const top = await open([0, -2, 0], [10, -2, 7], [20, -2, 20]);
   await go(top, [top[0], 0, top[2] - 4]);
@@ -286,7 +300,7 @@ try {
     top: document.getElementById('found').getBoundingClientRect().top,
   }));
   check(
-    /^Logged · \d+ of 16/.test(card.small) &&
+    /^Logged · \d+ of 17/.test(card.small) &&
       card.name.length > 3 &&
       card.line.length > 10 &&
       card.picture === 384 &&
@@ -296,7 +310,7 @@ try {
 
   const firstCard = await chrome.page.evaluate(() => window.__firstCard);
   check(
-    /^Logged · 1 of 16 · J opens the logbook$/.test(firstCard ?? ''),
+    /^Logged · 1 of 17 · J opens the logbook$/.test(firstCard ?? ''),
     `the first card of all says how the book is opened: "${firstCard}"`,
   );
 
@@ -323,11 +337,11 @@ try {
     `J opens the book over the paused world (${opened.state})`,
   );
   check(
-    opened.cards === 16 && opened.pictures === inBook && opened.sought === 16 - inBook && opened.inside,
-    `it has a card for each of the sixteen: ${opened.pictures} with a picture, ${opened.sought} still to find`,
+    opened.cards === 17 && opened.pictures === inBook && opened.sought === 17 - inBook && opened.inside,
+    `it has a card for each of the seventeen: ${opened.pictures} with a picture, ${opened.sought} still to find`,
   );
   check(
-    opened.count.startsWith(`${inBook} of 16 found`) && opened.button === `Logbook ${inBook}/16`,
+    opened.count.startsWith(`${inBook} of 17 found`) && opened.button === `Logbook ${inBook}/17`,
     `and says how many: "${opened.count}", and on the panel's button "${opened.button}"`,
   );
   check(
@@ -335,7 +349,7 @@ try {
     `a sight found has its name, its line, the light and the depth: "${opened.aFound}"`,
   );
   check(
-    (opened.aSought ?? '').length > 3 || inBook === 16,
+    (opened.aSought ?? '').length > 3 || inBook === 17,
     `one still to find has a hint and no name: "${opened.aSought}"`,
   );
   await chrome.page.keyboard.press('KeyJ');
@@ -394,7 +408,7 @@ try {
   await chrome.open(host.origin + '/?level=2', { tuning: 'tuned' });
   await dive();
   check(
-    (await text('open-log')) === `Logbook ${kept}/16`,
+    (await text('open-log')) === `Logbook ${kept}/17`,
     `the next visit has the book as it was left: ${await text('open-log')}`,
   );
   await chrome.page.keyboard.press('KeyJ');
@@ -409,7 +423,7 @@ try {
   await wait(300);
   const emptied = await pageNow();
   check(
-    /again/.test(asked) && still === kept && emptied.pictures === 0 && emptied.button === 'Logbook 0/16',
+    /again/.test(asked) && still === kept && emptied.pictures === 0 && emptied.button === 'Logbook 0/17',
     `a new book is asked for twice ("${asked}"), and then it is empty`,
   );
 

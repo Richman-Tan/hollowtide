@@ -69,12 +69,13 @@ describe('what there is to find', () => {
     const camera = createCamera();
     lookAt(camera, x, y, z, x, y, z - 10);
     const base = { time: 0, field: null, turtles: null, mantas: null, jellies: null, schools: [], whale: null };
-    return { camera, ...base, sparks: 0, lights: 1, reach: 1, ...over };
+    const sharks = null;
+    return { camera, ...base, sharks, sparks: 0, lights: 1, reach: 1, ...over };
   };
 
-  it('is sixteen sights, each with a name, a line, a hint and a way of being seen', () => {
-    expect(SIGHTS).toHaveLength(16);
-    expect(new Set(SIGHTS.map((sight) => sight.id)).size).toBe(16);
+  it('is seventeen sights, each with a name, a line, a hint and a way of being seen', () => {
+    expect(SIGHTS).toHaveLength(17);
+    expect(new Set(SIGHTS.map((sight) => sight.id)).size).toBe(17);
     expect(Object.keys(SEEN).sort()).toEqual(SIGHTS.map((sight) => sight.id).sort());
     for (const sight of SIGHTS) {
       for (const text of [sight.name, sight.line, sight.hint]) expect(text.length, sight.id).toBeGreaterThan(1);

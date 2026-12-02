@@ -64,7 +64,9 @@ import {
   WHALE_COMING,
 } from './lines';
 import { createPhoto, type Photo } from './photo';
-import { createGlow, SPARK_LIFE, stir, stirLife, stirSwimmer, stirWhale } from '../life/glow';
+import { createGlow, SPARK_LIFE, stir, stirLife, stirSharks, stirSwimmer, stirWhale } from '../life/glow';
+import { chartPatrol, type Patrol } from '../life/patrol';
+import { createShoal, SHARK_FLOATS, SHARKS, sharksAt } from '../life/shark';
 import { createSilt, raise, SILT_LIFE, stirSeabed } from '../life/silt';
 import { createWake, setStir, swimmerStirs } from '../render/stir';
 import {
@@ -132,6 +134,15 @@ declare global {
       inTheWay?: (heading?: number, side?: number) => number[][] | null;
       /** harness builds: the kelp, four floats a column (x, the foot's y, z, its height) */
       kelp?: () => number[];
+      /**
+       * harness builds: where each reef shark is and how it heads, or null if there are none; given a number,
+       * as they are at that scene time
+       */
+      sharks?: (at?: number) => number[][] | null;
+      /** harness builds: the sharks' circuit, four floats a metre (x, y, z, the room to either side), or null */
+      patrol?: () => number[] | null;
+      /** harness builds: charts the circuit again on the page, and says what came of it */
+      chart?: (ring?: [number, number][]) => string;
       /** harness builds: what stirs the water (render/stir.ts: four floats a thing), as the shaders are given it */
       stirs?: () => Float32Array;
       /** harness builds: puffs of silt raised so far, and whether any are being drawn; given a place, raises some under it */
@@ -404,6 +415,10 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let firstDived = Infinity;
     const whales = new Float32Array(WHALE_FLOATS * 2);
     let toldOfHer = false;
+    /** the reef sharks: their circuit of this world, where they are, and what they remember of the swimmer */
+    let patrol: Patrol | null = null;
+    const sharks = new Float32Array(SHARK_FLOATS * SHARKS);
+    const shoal = createShoal();
     let viewpoints: number[][] = [];
     if (source === 'reference') {
       menu.progress('Loading the reference world…', 0.5);
@@ -440,6 +455,12 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           const [way, whale] = await Promise.all([chartPassageGently(field, kelp, breathe), made.whale]);
           renderer.setWhale(whale);
           passage = way;
+        }
+        // the reef sharks' circuit was charted where the world was made; with no way round it they stay away
+        if (tuning.sharks) {
+          const [circuit, shark] = await Promise.all([made.patrol, made.shark]);
+          if (circuit) renderer.setSharks(shark);
+          patrol = circuit;
         }
         // (told last: tests take this as the sign that everything that lives here has been placed)
         if (harness) harness.collision = field;
@@ -564,6 +585,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       jellies: null,
       schools: [],
       whale: null,
+      sharks: null,
       sparks: 0,
       lights: 0,
       reach: 1,
@@ -653,6 +675,20 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       };
       hook.sparks = () => ({ all: glow.total, byHand: glow.byHand, drawn: renderer.sparks });
       hook.stirs = () => renderer.scene.stirData;
+      hook.patrol = () => (patrol ? [...patrol.way] : null);
+      hook.chart = (ring) => {
+        const said: string[] = [];
+        const charted = collision && chartPatrol(collision, keptKelp, ring, (what) => said.push(what));
+        return said.join('; ') || (charted ? `a way of ${charted.length} m` : 'nothing to chart from');
+      };
+      hook.sharks = (at) => {
+        if (!patrol) return null;
+        if (at !== undefined) {
+          sharksAt(patrol, at, 0, camera, shoal, sharks);
+          renderer.sharks = sharks;
+        }
+        return shoal.where.map((each) => [...each]);
+      };
       hook.silt = (x, y, z, count = 0) => {
         if (tuning.stirred && collision && x !== undefined && y !== undefined && z !== undefined) {
           raise(silt, 9, collision, time, 1, count, x, y, z, 3, 0.5, 0, 0, Math.random);
@@ -932,6 +968,13 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         const away = Math.hypot(hx, hy, hz) || 1;
         sound!.whale(Math.max(0, 1 - away / 120), (hx * camera.rx + hz * camera.rz) / away);
       } else sound!.whale(0, 0);
+      // the reef sharks, on their circuit: they take notice of a swimmer (not of the tour's camera, nor of a
+      // photograph being taken)
+      if (patrol) {
+        sharksAt(patrol, time, dived && !menu.home && tour < 0 && !shots.on ? dt : 0, camera, shoal, sharks);
+        renderer.sharks = sharks;
+        waters.sharks = shoal.where;
+      }
       const turned = dt > 0 ? 1 / dt : 0;
       stepBody(
         body,
@@ -996,6 +1039,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
             );
           else setStir(stirs, 3 + i, 0, 0, 0, 0);
         });
+        shoal.where.forEach((at, i) => setStir(stirs, 5 + i, at[0]!, at[1]!, at[2]!, patrol ? 1.2 : 0));
         if (collision && dived && !menu.open && tour < 0) {
           const free = 1 - body.equip;
           const [kick, wash] = breathing ? [body.swim * free, body.throttle] : [0, 0];
@@ -1020,6 +1064,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         }
         if (dived) stirLife(glow, camera, time, still, renderer.turtles, mantas, schools, Math.random);
         if (her) stirWhale(glow, time, still, her, Math.random);
+        if (patrol) stirSharks(glow, camera, time, still, shoal.where, Math.random);
         if (glow.fresh) {
           renderer.setSparks(glow.data, glow.next, glow.fresh);
           glow.fresh = 0;

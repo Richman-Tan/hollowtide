@@ -243,6 +243,21 @@ export function stirLife(
   }
 }
 
+/** And the reef sharks (life/shark.ts: where each is, and how it heads): the tail of each that is near enough to see. */
+export function stirSharks(
+  glow: Glow,
+  camera: Camera,
+  time: number,
+  dt: number,
+  where: readonly (readonly number[])[],
+  random: () => number,
+): void {
+  where.forEach(([x, y, z, tx, ty, tz], i) => {
+    if (Math.hypot(x! - camera.x, y! - camera.y, z! - camera.z) < IN_SIGHT)
+      stir(glow, 40 + i, time, dt, 34, x! - tx! * 0.55, y! - ty! * 0.55, z! - tz! * 0.55, 0.2, 0.18, random);
+  });
+}
+
 /**
  * And the whale, when she is passing: her flukes, six metres behind where she is, and the water all along her.
  * `her` is where she is and how she heads (life/whale.ts).

@@ -26,6 +26,7 @@ import post from '../../src/shaders/post.wgsl';
 import shaftsBlur from '../../src/shaders/shafts-blur.wgsl';
 import shafts from '../../src/shaders/shafts.wgsl';
 import solid from '../../src/shaders/solid.wgsl';
+import shark from '../../src/shaders/shark.wgsl';
 import sprites from '../../src/shaders/sprites.wgsl';
 import surface from '../../src/shaders/surface.wgsl';
 import water from '../../src/shaders/water.wgsl';
@@ -152,6 +153,7 @@ describe('loadWgsl', () => {
       fragment: ['blurShafts'],
     },
     whale: { source: whale, header: declarations(SceneGroup), vertex: ['whaleVertex'], fragment: ['whaleFragment'] },
+    shark: { source: shark, header: declarations(SceneGroup), vertex: ['sharkVertex'], fragment: ['sharkFragment'] },
     sprites: {
       source: sprites,
       header: declarations(SceneGroup),

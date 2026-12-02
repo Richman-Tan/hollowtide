@@ -46,13 +46,24 @@ const GIRTH = [
   [-5.9, 0.03, 0.03, 0.03],
 ] as const;
 
+/**
+ * A table of girths (z from the snout back, then the reach above the middle line, below it, and to each side)
+ * read at a place along the animal: fills `out` with those three. The sharks are sculpted from such a table too.
+ */
+export function girthAt(table: readonly (readonly number[])[], z: number, out: number[]): number[] {
+  let i = 1;
+  while (i < table.length - 1 && z < table[i]![0]!) i++;
+  const [a, b] = [table[i - 1]!, table[i]!];
+  const t = smoothstep(a[0]!, b[0]!, z);
+  for (let k = 1; k <= 3; k++) out[k] = a[k]! + (b[k]! - a[k]!) * t;
+  return out;
+}
+const girth: number[] = [];
+
 /** The body: a section that swells and tapers along z, rounder below than above. (To first order: exact on the surface.) */
 function trunk(x: number, y: number, z: number): number {
-  let i = 1;
-  while (i < GIRTH.length - 1 && z < GIRTH[i]![0]) i++;
-  const [a, b] = [GIRTH[i - 1]!, GIRTH[i]!];
-  const t = smoothstep(a[0], b[0], z);
-  const at = (k: 1 | 2 | 3) => a[k] + (b[k] - a[k]) * t;
+  girthAt(GIRTH, z, girth);
+  const at = (k: 1 | 2 | 3) => girth[k]!;
   // along the top of the tail stock a row of knuckles
   const knuckles = 1 + 0.08 * Math.max(0, Math.sin((z + 2.9) * 6.3)) * smoothstep(-2.8, -3.1, z);
   const h = y > 0 ? at(1) * knuckles : at(2);
@@ -70,7 +81,7 @@ function trunk(x: number, y: number, z: number): number {
  * through, lying in the plane that `flat` is square to (as nearly as its length allows). With `knobs`, its
  * leading edge is scalloped the way a humpback's long fin is.
  */
-function fin(
+export function fin(
   x: number,
   y: number,
   z: number,

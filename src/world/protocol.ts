@@ -1,6 +1,7 @@
 // Messages between the main thread and the world-generation worker.
 // Buffers always travel as transferables: ownership moves, nothing is copied.
 import type { BodyMeshes } from '../body/meshes';
+import type { Patrol } from '../life/patrol';
 import type { TurtleMesh } from '../life/turtle';
 import type { Level } from '../config/quality';
 import type { CollisionField } from './collision';
@@ -48,10 +49,13 @@ export type FromWorker =
   /** the swimmer's arms and gear: sculpted after the set pieces are handed over, as no first frame needs them */
   | { type: 'body'; body: BodyMeshes; turtle: TurtleMesh }
   | { type: 'whale'; whale: TurtleMesh }
+  | { type: 'sharks'; shark: TurtleMesh }
   /** the grown world */
   | { type: 'world'; world: Grown }
   /** what the camera collides with: worked out after the world has been handed over, as nothing draws it */
   | { type: 'collision'; collision: CollisionField }
+  /** the reef sharks' circuit of this world (life/patrol.ts), or null if there is no way round it */
+  | { type: 'patrol'; patrol: Patrol | null }
   | { type: 'done' }
   | { type: 'error'; stage: string; message: string };
 

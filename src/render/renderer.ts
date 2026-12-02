@@ -25,7 +25,8 @@ import { createBodyParts, type BodyParts } from '../body/rig';
 import { createBodyPass } from './passes/body';
 import type { Tuning } from '../config/tuning';
 import { createJellies } from './passes/jellies';
-import { createTurtles, createWhales } from './passes/turtles';
+import { createSharks, createTurtles, createWhales } from './passes/turtles';
+import { SHARK_FLOATS, SHARKS } from '../life/shark';
 import type { TurtleMesh } from '../life/turtle';
 
 export interface Renderer {
@@ -79,6 +80,10 @@ export interface Renderer {
   setWhale(mesh: TurtleMesh): void;
   /** Where the two of them are in the next frame (twelve floats each), or null while they are not here. */
   whales: Float32Array | null;
+  /** Gives the reef sharks their mesh (life/shark.ts). */
+  setSharks(mesh: TurtleMesh): void;
+  /** Where they are in the next frame (twelve floats each), or null while there are none. */
+  sharks: Float32Array | null;
   /** Uploads a world and bakes the shadow map for it. */
   setWorld(data: WorldData): Promise<void>;
   /**
@@ -101,7 +106,7 @@ export async function createRenderer(
 ): Promise<Renderer> {
   const { device, queue, canvas, context } = gpu;
   const scene = createScene(gpu, quality);
-  const [blit, post, shadow, sceneDraw, shafts, bodyDraw, jellies, turtles, whales] = await Promise.all([
+  const [blit, post, shadow, sceneDraw, shafts, bodyDraw, jellies, turtles, whales, sharks] = await Promise.all([
     createBlit(gpu, scene.linearSampler),
     createPost(gpu, scene.frameBuffer, scene.linearSampler, quality.samples, tuning.coarseShafts),
     createShadowBake(gpu, scene, quality, tuning),
@@ -111,6 +116,7 @@ export async function createRenderer(
     createJellies(gpu, scene, quality),
     createTurtles(gpu, scene, quality),
     createWhales(gpu, scene, quality),
+    createSharks(gpu, scene, quality),
   ]);
   const [water] = await Promise.all([createWater(gpu, blit, scene.water), bakeDetail(gpu, blit, scene.detail)]);
   const bloom = createBloom(blit);
@@ -157,6 +163,8 @@ export async function createRenderer(
     },
     whales: null,
     setWhale: (mesh) => whales.set(mesh, new Float32Array(24)),
+    sharks: null,
+    setSharks: (mesh) => sharks.set(mesh, new Float32Array(SHARK_FLOATS * SHARKS)),
     turtles: null,
     setTurtles(mesh, instances) {
       renderer.turtles = instances;
@@ -172,7 +180,7 @@ export async function createRenderer(
     },
 
     async relight() {
-      const lit = [sceneDraw, shafts, bodyDraw, jellies, turtles, whales];
+      const lit = [sceneDraw, shafts, bodyDraw, jellies, turtles, whales, sharks];
       const ready = await Promise.all(lit.map((each) => each.relight()));
       for (const use of ready) use();
     },
@@ -239,6 +247,10 @@ export async function createRenderer(
           if (renderer.whales && !skipped('whale')) {
             whales.move(renderer.whales);
             whales.encode(pass);
+          }
+          if (renderer.sharks && !skipped('sharks')) {
+            sharks.move(renderer.sharks);
+            sharks.encode(pass);
           }
           sceneDraw.encode(pass, renderer.world, cullView);
           if (!skipped('jellies')) jellies.encode(pass);
