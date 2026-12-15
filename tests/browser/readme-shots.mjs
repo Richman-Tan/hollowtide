@@ -1,6 +1,7 @@
 // The pictures in the README.
 //   npm run shots:readme              (builds the harness build, then writes docs/*.jpg and docs/icon.png)
 //   npm run shots:readme -- --icon    (the icon alone)
+//   npm run shots:readme -- --only=sharks,nurses    (those pictures alone)
 // Each is one frame of the page itself at a fixed place and moment, drawn at twice the size and scaled down, so
 // they can be made again whenever the look changes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,8 @@ const SHOTS = {
     { name: 'scooter', view: { viewpoint: 4 }, time: 3, body: { equip: 1, throttle: 1, spin: 0.4, lean: 1 } },
     { name: 'legs', view: { down: 4 }, time: 3, body: { pitch: -1.31, kick: 1.6 } },
     { name: 'whale', view: { whale: 58 }, time: 3 },
+    { name: 'sharks', view: { shark: 10 }, time: 10 },
+    { name: 'nurses', view: { nurses: true }, time: 3 },
   ],
   dusk: [{ name: 'dusk', view: { viewpoint: 5 }, time: 3 }],
   moon: [
@@ -34,9 +37,16 @@ const SHOTS = {
   ],
 };
 
+/** `--only=` names the pictures to take; without it, all of them are taken. */
+const only = process.argv
+  .find((arg) => arg.startsWith('--only='))
+  ?.slice(7)
+  .split(',');
+const wanted = (name) => !process.argv.includes('--icon') && (!only || only.includes(name));
+
 // ---- the icon as a PNG, for where one is wanted (a phone's home screen, the README): the page's own icon,
 // with square corners, since whatever shows it rounds them itself
-{
+if (!only) {
   const svg = readFileSync(path.join(root, 'src/page/icon.svg'), 'utf8').replace(/rx="14"/, 'rx="0"');
   const chrome = await launch();
   try {
@@ -54,13 +64,18 @@ const SHOTS = {
 
 // (`-- --icon` draws the icon alone)
 const host = await serve(page);
-for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entries(SHOTS)) {
+for (const [mood, every] of Object.entries(SHOTS)) {
+  const shots = every.filter((shot) => wanted(shot.name));
+  if (!shots.length) continue;
   const chrome = await launch({ dpr: 2 });
   try {
     const { error } = await chrome.open(`${host.origin}/?mood=${mood}`, { pause: true, tuning: 'tuned' });
     if (error) throw new Error(error);
     await chrome.page.waitForFunction(
-      () => window.__hollowtide.harness.turtles().length > 0 && window.__hollowtide.passage(),
+      () =>
+        window.__hollowtide.harness.turtles().length > 0 &&
+        window.__hollowtide.passage() &&
+        window.__hollowtide.harness.collision,
       null,
       { timeout: 30_000 },
     );
@@ -94,6 +109,15 @@ for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entrie
           // the whale, so many seconds into a passage: from fourteen metres off her left side, a little below her
           const [x, y, z, tx, , tz] = window.__hollowtide.whale(view.whale);
           pose = [x + tz * 14 + tx * 3, y - 2, z - tx * 14 + tz * 3, x, y, z];
+        } else if (view.shark !== undefined) {
+          // the reef sharks at that moment of their round: the first of the pair from ahead of it and to one side
+          const [x, y, z, tx, , tz] = window.__hollowtide.sharks(view.shark)[0];
+          pose = [x + tx * 1.5 - tz * 2.1, y + 0.3, z + tz * 1.5 + tx * 2.1, x - tx * 0.6, y, z - tz * 0.6];
+        } else if (view.nurses) {
+          // the nurse sharks asleep, from the open side of their bed and a little to the left
+          const [x, y, z, facing] = window.__hollowtide.nurses(null, 0).at;
+          const [fx, fz] = [Math.cos(facing), Math.sin(facing)];
+          pose = [x + fx * 2.6 - fz * 2.2, y + 1.3, z + fz * 2.6 + fx * 2.2, x, y + 0.25, z];
         } else {
           // the biggest jellyfish, from five of its radii away
           const j = h.jellies();
@@ -131,7 +155,8 @@ for (const [mood, shots] of process.argv.includes('--icon') ? [] : Object.entrie
   }
 }
 
-// ---- two pictures that need the page running: the glow (sparks are let go as things move) and the logbook
+// ---- three pictures that need the page running: the glow (sparks are let go as things move), the nurse
+// sharks stirring as a swimmer comes up to them, and the logbook
 /** Dives in a light, does something, and saves the page as it then looks: 1600 pixels wide. */
 async function live(name, mood, act) {
   const chrome = await launch({ dpr: 2, viewport: { width: 800, height: 450 } });
@@ -157,10 +182,34 @@ async function live(name, mood, act) {
 }
 const go = (page, from, to) =>
   page.evaluate(([from, to]) => window.__hollowtide.harness.go(...from, ...to), [from, to]);
-if (!process.argv.includes('--icon')) {
+const HUD_OFF = '#lamp, #mute, #open-menu, #note, #found { display: none !important }';
+if (wanted('roused')) {
+  // swum up to from nine metres off, as anyone would: the one on top has its head up, and the silt is in the water
+  await live('roused', 'noon', async (page) => {
+    await page.addStyleTag({ content: HUD_OFF });
+    const [x, y, z, facing] = (await page.evaluate(() => window.__hollowtide.nurses())).at;
+    const [fx, fz] = [Math.cos(facing), Math.sin(facing)];
+    await go(page, [x + fx * 9 - fz * 1.5, y + 1.4, z + fz * 9 + fx * 1.5], [x, y + 0.2, z]);
+    await page.waitForTimeout(500);
+    await page.keyboard.down('KeyW');
+    await page
+      .waitForFunction(
+        ([x, y, z]) => {
+          const eye = window.__hollowtide.harness.camera();
+          return Math.hypot(eye.x - x, eye.y - y, eye.z - z) < 3.6;
+        },
+        [x, y, z],
+        { timeout: 15_000 },
+      )
+      .catch(() => 0);
+    await page.keyboard.up('KeyW');
+    await page.waitForTimeout(1400);
+  });
+}
+if (wanted('glow')) {
   // the whale by moonlight, from ahead of her and to one side, in the wake she lights
   await live('glow', 'moon', async (page) => {
-    await page.addStyleTag({ content: '#lamp, #mute, #open-menu, #note, #found { display: none !important }' });
+    await page.addStyleTag({ content: HUD_OFF });
     await page.keyboard.press('KeyF'); // the lamp off: the glow shows best without it
     await page.evaluate(() => window.__hollowtide.whale(59));
     await page.waitForTimeout(500);
@@ -169,6 +218,8 @@ if (!process.argv.includes('--icon')) {
     await go(page, [x + tz * 12 + tx * 14, y - 2, z - tx * 12 + tz * 14], [x + tx * 7, y, z + tz * 7]);
     await page.waitForTimeout(1500);
   });
+}
+if (wanted('logbook')) {
   // the logbook, with half a dozen sights in it
   await live('logbook', 'noon', async (page) => {
     for (const [from, to] of [

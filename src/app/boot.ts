@@ -359,6 +359,8 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let tuning = (__DEV__ || __HARNESS__) && params.get('tuning') === 'faithful' ? FAITHFUL : TUNED;
     // (for measuring: ?coarseShafts=0 marches the shafts at half size whatever the size of the picture)
     if (__HARNESS__ && params.get('coarseShafts') === '0') tuning = { ...tuning, coarseShafts: false };
+    // (and ?stirred=0 leaves the plants and the seabed unanswering, to see what their answering costs)
+    if (__HARNESS__ && params.get('stirred') === '0') tuning = { ...tuning, stirred: false };
     // the light the shaders are built for: what was chosen in the menu
     let mood = moodNamed(moodName);
     setShaderMood(mood);

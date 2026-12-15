@@ -26,9 +26,11 @@ const harness = process.argv.includes('--harness');
 // photo mode gained; version 1.3 (keys that can be chosen, a photograph's depth of field, the frame rate and
 // the resolution in the panel) used ten of that. 240 from version 1.4, for a logbook of what there is to find,
 // a sea that glows by moonlight where it is stirred, and a whale with her calf: a second sculpted animal and
-// its shader, a page of the panel, and the lines about sixteen sights. The number is a brake, not a target: a
-// rise is written down here with its reason.
-const BUDGET_KIB = 270; // (while Stage IV is being built: set to what it comes to when it is done)
+// its shader, a page of the panel, and the lines about sixteen sights. 260 after version 1.4, which is what
+// the sharks and the answering sea came to (259.3): two more sculpted animals and their shader, the chart of
+// the reef sharks' round, the search for a place where the nurse sharks lie, the silt, and plants that lean.
+// The number is a brake, not a target: a rise is written down here with its reason.
+const BUDGET_KIB = 260;
 const PORT = 5173;
 const upstream = JSON.parse(readFileSync(path.join(root, 'tools/reference/upstream.json'), 'utf8'));
 const fixtures = path.join(root, '.cache/reference', upstream.sha.slice(0, 7), 'L0/fixtures');

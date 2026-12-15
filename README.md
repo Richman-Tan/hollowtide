@@ -9,8 +9,10 @@ open it: it needs nothing else, not even a connection.
 An underwater world for the browser, to swim through: kelp forests, light shafts, a wreck, mantas, turtles and
 jellyfish, by day, at dusk or by moonlight, and your own body in the water, from the hands that pull you along
 to the fins you see when you look down. A logbook keeps what you have found; by moonlight the water glows where
-you stir it; and every few minutes a whale comes down with her calf. WebGPU, no engine, no asset files: the world is made as the page loads,
-and the page is one HTML file.
+you stir it; and every few minutes a whale comes down with her calf. Reef sharks go round the canyon floors,
+nurse sharks sleep in a heap on the sand, and the sea answers you: plants lean out of your way, schools open,
+silt comes up off the bottom. WebGPU, no engine, no asset files: the world is made as the page loads, and the
+page is one HTML file.
 
 | | | |
 |---|---|---|
@@ -22,13 +24,16 @@ and the page is one HTML file.
 | `Shift`: the scooter | Look down: your legs | `F`: the lamp |
 | ![A humpback whale and her calf in the hall of the main canyon](docs/whale.jpg) | ![The whale by moonlight, the water glowing where she has passed](docs/glow.jpg) | ![The logbook: a card for each sight, six of them found](docs/logbook.jpg) |
 | The whale and her calf | By moonlight the water glows | `J`: the logbook |
+| ![A blacktip reef shark over the magenta ground cover of the hall, another behind it](docs/sharks.jpg) | ![Four nurse sharks asleep in a heap on the sand, coral behind them](docs/nurses.jpg) | ![The swimmer's hands reaching towards the nurse sharks, one with its head up, silt in the water](docs/roused.jpg) |
+| Reef sharks on their round | Nurse sharks, asleep | Come close, and one stirs |
 
 The world itself (its design, layout and shading) is ported from
 [Abyssal Garden](https://github.com/Noniv/abyssal-garden) by Noniv (Maksymilian Dendura). Hollowtide began as a
 from-scratch rebuild of that scene in a typed, modular, tested codebase; the original is kept as a reference, and
 Hollowtide's world and frames are checked against it, to the checksum and to the pixel. What Hollowtide adds is
 on top: an opening, loading in half the time without freezing the page, a swimmer with a body, a scooter and a
-lamp, three lights, turtles and jellyfish, a whale, a sea that glows at night, a logbook, photo mode and a tour. Both are MIT-licensed; see `LICENSE`. [`PLAN.md`](PLAN.md)
+lamp, three lights, turtles and jellyfish, a whale, sharks, a sea that answers the swimmer and glows at night,
+a logbook, photo mode and a tour. Both are MIT-licensed; see `LICENSE`. [`PLAN.md`](PLAN.md)
 has the plan, and [`docs/milestones.md`](docs/milestones.md) what was built in which order and how each step was
 checked. The pictures here are frames of the page itself (`npm run shots:readme`).
 
@@ -87,8 +92,8 @@ that row cannot be pressed then.)
 back where it is not. Half or full: yours, held whatever it costs, and then only the draw distance is traded.
 On a phone the last two are left to the page.
 
-**The logbook** (`J`, or its button in the panel) is what there is to find here: sixteen sights, of which eight
-are places, five are animals and three are harder to name. A sight goes into the book when you have swum to it
+**The logbook** (`J`, or its button in the panel) is what there is to find here: eighteen sights, of which eight
+are places, seven are animals and three are harder to name. A sight goes into the book when you have swum to it
 (a place) or had it in front of you from near by (an animal): a card comes down with a picture of that moment,
 its name and a line about it. Nothing is found from a viewpoint key or on the tour, which only show where
 things are. The book has a card for each sight: yours with the picture, the light and the depth you found it
@@ -118,7 +123,7 @@ It takes [Node](https://nodejs.org) 20 or later; the tests in a browser drive th
 npm install
 npm run dev            # http://127.0.0.1:5173, rebuilds and reloads on save
 npm run check          # typecheck, lint, unit tests: 20 to 40 s, no browser
-npm run build          # dist/index.html: one self-contained file, size printed, 240 KiB budget enforced
+npm run build          # dist/index.html: one self-contained file, size printed, 260 KiB budget enforced
 open dist/index.html   # it runs from file://
 ```
 
@@ -127,7 +132,7 @@ A fresh clone can run all of that. The other scripts, and what each needs first:
 | Script | What it does | Needs |
 |---|---|---|
 | `node tests/browser/boot.mjs` | The quickest test in a browser: both builds start and draw. About 15 s | `npm run build && npm run build:harness` |
-| `node tests/browser/shell.mjs` (and `panel`, `log`, `body`, `life`, `mood`, `touch`) | Loading, keys, settings, photo mode and tour; the panel, its hints and a gamepad in it; the logbook and what is found how; the swimmer; turtles, jellyfish, fish and the whale; the three lights and the glow; a touchscreen | `npm run build:harness` |
+| `node tests/browser/shell.mjs` (and `panel`, `log`, `body`, `life`, `stirred`, `mood`, `touch`) | Loading, keys, settings, photo mode and tour; the panel, its hints and a gamepad in it; the logbook and what is found how; the swimmer; turtles, jellyfish, fish, the whale and the sharks; plants that lean and silt that rises; the three lights and the glow; a touchscreen | `npm run build:harness` |
 | `npm run test:browser` | All of the browser tests: the ones above, and frames, checksums and swimming compared with the original. About twenty minutes, a Chrome window in view throughout | The original's data: `npm run ref:capture` and `npm run ref:dump` at each detail level (see the reference rig) |
 | `npm run test:safari` | The build starts from `file://` in Safari and draws (Safari is left open on the test page) | macOS |
 | `npm run shots:readme` | The pictures in this file | Nothing more |
@@ -220,8 +225,8 @@ logbook gives it one without turning it into a game: no score, no timer, nothing
   vertex shader. For the book the same functions exist once more in TypeScript (`src/life/whereabouts.ts`),
   a unit test holds every number equal to the shader's, and a browser test points the camera at where the page
   thinks a turtle, a manta and a jellyfish are and checks that the picture changes there when they are left out.
-- **The picture** is the frame the sight was found in, copied at thumbnail size as it is drawn; sixteen of them
-  come to about a third of a megabyte in `localStorage`. Where there is no room for them, the book is kept
+- **The picture** is the frame the sight was found in, copied at thumbnail size as it is drawn; eighteen of them
+  come to well under half a megabyte in `localStorage`. Where there is no room for them, the book is kept
   without.
 
 ### The glow
@@ -273,6 +278,67 @@ the stone tail, which is where the swimmer wakes. So she comes to it:
   hers, louder, more often, and from the side she is on.
 - She leans into her turns, and a little towards a swimmer who comes close; she cannot be swum through; she is
   in the logbook; and by moonlight she stirs more of the glow than anything else in the sea.
+
+### A sea that answers
+
+For a long time nothing here took notice of the swimmer: plants swayed in a current that did not know
+anyone was there, and the sand lay as it was made. Now what moves through the water moves it.
+
+- **What stirs.** Eight places and reaches, given to every shader in the scene each frame (`src/render/stir.ts`):
+  the swimmer's chest, two points of the swimmer's own wake (where they were 0.4 and 0.95 seconds ago), the
+  whale's chest and her tail stock, and the three reef sharks.
+- **Plants lean away and come back.** In the leaf's vertex shader, after the current's own sway, each vertex
+  within a thing's reach is moved out along the line from it, the more the higher it stands above its root, so
+  kelp parts round you and ground cover flattens as you skim it. The older point of the wake pulls where the
+  others push, a third as hard: that is the plants springing back past where they stood before they settle.
+- **Schools open** for the whale and the sharks as they always did for the swimmer (see below).
+- **Silt.** Where the water is driven at the seabed a puff comes up: under the fins on a kick, under the hands
+  on a pull, in the scooter's wash, and when you skim the bottom fast. The seabed is found by marching down the
+  field the swimmer collides with, and only ground that faces up gives silt, so a wall gives none. A puff is
+  eight numbers, like a spark of the glow: it swells, drifts, and has thinned away five and a half seconds
+  later. It is lit by the light that is on, and by the lamp.
+- **What it costs.** Every leaf vertex within seventy metres now looks at eight things (three at Low detail).
+  Timed against the same build without it, taking turns: about three hundredths of a frame at High detail
+  (between nothing and seven, by viewpoint).
+  In the faithful tuning there is none of it, and a frame is what it was to the pixel.
+
+### Sharks
+
+Two kinds, both sculpted the way the turtle and the whale are, by one piece of code from two sets of numbers
+(`src/life/shark.ts`), and drawn by one shader (`src/shaders/shark.wgsl`).
+
+**Reef sharks.** Three blacktips, up to two metres long: bronze-grey above and white below, the pale wedge along
+the flank, black tips to every fin.
+
+- **Their round.** The canyon floors had no animal of their own. When the world is made, a way round them is
+  charted in the generator's worker (`src/life/patrol.ts`): a search over the collision field between fourteen
+  places, two metres above the floor, dear near walls and dearer through kelp; then smoothed, moved off any
+  stalk, and checked again for rock at a shark's width. In the authored world it is 362 m: down the main
+  canyon, under the great arch, round the south basin, up the west canyon and back to the hall. With no way
+  round, as another seed's kelp may leave none, they stay away.
+- **How they move.** A shark's stroke is from side to side: a wave runs back along the body, least a fifth of
+  the way along, a little at the head, which swings against it, all of it at the tail, whose fin trails. The
+  beat is tied to the distance covered, so a faster shark beats faster. They weave across their lane, rise and
+  sink, bend into the turns of the circuit and lean into them. Two travel together, one behind the other; the
+  third goes alone, half a lap away, so one comes by about every two minutes wherever you wait. Now and then
+  one puts on a burst and is caught up again.
+- **They take notice.** Within six and a half metres of the swimmer a shark veers to the far side and hurries
+  by; it does not come through you.
+
+**Nurse sharks.** Four of them asleep in a heap on the sand, as nurse sharks lie all day: broad flat heads,
+barbels, two round fins set far back, the colour of wet sand.
+
+- **Where.** The worker looks near a short list of sunlit hollows for level sand with rock close by on several
+  sides, no kelp within three and a half metres, no rock or sponge too large to lie against, and four metres
+  clear of the reef sharks' round. In the authored world that is across the main canyon from where you wake,
+  24 m away. Each lies along the slope of the sand under it; one lies on the backs of two others.
+- **Their bed.** What grows within two metres of the middle of the heap is pressed flat in the leaf shader,
+  and the pebbles and small rocks scattered there are not drawn, so nothing pokes through them.
+- **Not statues.** Their gills pump and their tails sway. Come within four metres or so and the one on top
+  raises its head, swings it towards you and sweeps its tail, turning about its tail stock, which stays where it
+  lay; the others shift; silt goes up round the heap. Go away and they settle. They cannot be swum through.
+
+Both are in the logbook. In the faithful tuning there are neither.
 
 ### The opening
 
@@ -374,7 +440,8 @@ tour's route.
 In the original a school swims straight through the camera. Here a fish within 3.6 m of the swimmer is moved out
 along the line from the eye, the more the nearer, so a school opens as you swim into it and closes behind you.
 Nothing is simulated: it is one more closed-form term in the fish's vertex shader (`PART` in
-`src/shaders/creatures.wgsl`), zero in the faithful tuning.
+`src/shaders/creatures.wgsl`), zero in the faithful tuning. A school opens the same way for the whale and
+for each reef shark that comes through it.
 
 ### The swimmer
 
@@ -441,7 +508,7 @@ taken minutes apart cannot be compared.
 | Load time on a cool machine (separate sittings) | 3.4 s | 1.6 s |
 | Peak memory while loading, page / whole browser | 1.1 GB / 1.9 GB | 0.5 GB / 1.2 GB |
 | Loading bar | timed animation | real progress from the generator |
-| Shipped file | 97 KiB | 211 KiB (84 KiB gzipped), with the swimmer from hands to fins, the opening, the moods, the lamp, jellyfish and turtles that the original does not have. The shader code the shaders share is in the file once and joined to each when the page starts (spliced into each, it was there eight times: 28 KiB), and the build gives the shaders' own names short ones (12 KiB) |
+| Shipped file | 97 KiB | 259 KiB (103 KiB gzipped), with the swimmer from hands to fins, the opening, the moods, the lamp, jellyfish, turtles, the whale, the sharks, the glow, the silt and the logbook that the original does not have. The shader code the shaders share is in the file once and joined to each when the page starts (spliced into each, it was there eight times: 28 KiB), and the build gives the shaders' own names short ones (12 KiB) |
 | Frame at 2560×1440, six viewpoints | 45.7 / 35.4 / 26.9 / 38.5 / 35.9 / 35.7 ms | the same within 3 % |
 | Frame at 640×360, six viewpoints | 26.2 / 19.1 / 19.6 / 20.3 / 21.2 / 19.2 ms | the same within 3 % |
 | 60 s fly-through at 2560×1440, average | 37.8 ms | 37.1 ms |

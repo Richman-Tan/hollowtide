@@ -120,7 +120,7 @@ fn sharkFragment(v: SharkVarying) -> @location(0) vec4f {
   // the eye: round and black, in a pale ring (a nurse shark's is small and pale-rimmed)
   let toEye = length(vec3f(ax, l.yz) - mix(EYE, NURSE_EYE, nurse)) * mix(1., 1.9, nurse);
   let eye = smoothRamp(.017, .012, toEye);
-  let albedo = mix(mix(skin, mix(white * .9, skin * 1.5, nurse), smoothRamp(.03, .019, toEye) * .5), vec3f(.004), eye);
+  let albedo = mix(mix(skin, mix(white * .9, skin * 1.5, nurse), smoothRamp(.026, .019, toEye) * .35), vec3f(.004), eye);
 
   // ---- and how it is lit
   let L = frame.sunDir; let V = normalize(frame.camPos - v.world);

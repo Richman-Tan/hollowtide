@@ -368,6 +368,9 @@ One rule from the whale, for everything here: movement has to be seen. Nothing i
   keeps its distance.
 - They stir the glow, part the kelp they pass and split the schools. A new sight in the logbook.
 
+(As built: the circuit is 362 m in the authored world and does not go through the second arch, where the kelp
+leaves no room at a shark's width; they change places by one falling back and closing up, never abreast.)
+
 ### 22. Nurse sharks
 
 - A pile of three or four, lying across one another on the sand in a sheltered place: the same sculpting with
@@ -377,10 +380,14 @@ One rule from the whale, for everything here: movement has to be seen. Nothing i
 - **Not statues.** Their gills pump and their tails sway. Come close and the top one lifts its head and sweeps
   its tail, and the silt goes up round the pile. A second new sight: the book goes to eighteen.
 
+(As built: four of them. No floor in this world has rock over it, so the place is a hollow of sand in the sun
+with rock on three sides, across the main canyon from where the swimmer wakes; the one under the great arch was
+too dark to see them in. What grows in their bed is pressed flat and the small rocks there are not drawn.)
+
 ### What it will cost
 
 About 18 KiB by estimate against 2.5 of room. The budget is raised to what the stage comes to, with the reason
-written in `tools/build.mjs`.
+written in `tools/build.mjs`. (As built: 21.7 KiB; the page is at 259.3, and the budget at 260.)
 
 ### Verification
 
