@@ -26,6 +26,7 @@ import { createBodyPass } from './passes/body';
 import type { Tuning } from '../config/tuning';
 import { createJellies } from './passes/jellies';
 import { createSharks, createTurtles, createWhales } from './passes/turtles';
+import { NURSES } from '../life/nurse';
 import { SHARK_FLOATS, SHARKS } from '../life/shark';
 import type { TurtleMesh } from '../life/turtle';
 
@@ -84,6 +85,10 @@ export interface Renderer {
   setSharks(mesh: TurtleMesh): void;
   /** Where they are in the next frame (twelve floats each), or null while there are none. */
   sharks: Float32Array | null;
+  /** Gives the nurse sharks their mesh (life/nurse.ts): the reef sharks' shaders draw them. */
+  setNurses(mesh: TurtleMesh): void;
+  /** How they lie in the next frame (twelve floats each), or null while there are none. */
+  nurses: Float32Array | null;
   /** Uploads a world and bakes the shadow map for it. */
   setWorld(data: WorldData): Promise<void>;
   /**
@@ -118,6 +123,7 @@ export async function createRenderer(
     createWhales(gpu, scene, quality),
     createSharks(gpu, scene, quality),
   ]);
+  const nurses = sharks.another();
   const [water] = await Promise.all([createWater(gpu, blit, scene.water), bakeDetail(gpu, blit, scene.detail)]);
   const bloom = createBloom(blit);
   const timer = createFrameTimer(gpu, onGpuTime);
@@ -165,6 +171,8 @@ export async function createRenderer(
     setWhale: (mesh) => whales.set(mesh, new Float32Array(24)),
     sharks: null,
     setSharks: (mesh) => sharks.set(mesh, new Float32Array(SHARK_FLOATS * SHARKS)),
+    nurses: null,
+    setNurses: (mesh) => nurses.set(mesh, new Float32Array(SHARK_FLOATS * NURSES)),
     turtles: null,
     setTurtles(mesh, instances) {
       renderer.turtles = instances;
@@ -251,6 +259,10 @@ export async function createRenderer(
           if (renderer.sharks && !skipped('sharks')) {
             sharks.move(renderer.sharks);
             sharks.encode(pass);
+          }
+          if (renderer.nurses && !skipped('nurses')) {
+            nurses.move(renderer.nurses);
+            nurses.encode(pass);
           }
           sceneDraw.encode(pass, renderer.world, cullView);
           if (!skipped('jellies')) jellies.encode(pass);

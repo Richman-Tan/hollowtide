@@ -1,5 +1,6 @@
 // The main thread's side of world generation: the density field on the GPU, then everything else in two workers.
 import type { BodyMeshes } from '../body/meshes';
+import type { Rest } from '../life/nurse';
 import type { Patrol } from '../life/patrol';
 import type { TurtleMesh } from '../life/turtle';
 import type { Level } from '../config/quality';
@@ -21,6 +22,10 @@ export interface Generated {
   /** the reef sharks' mesh, and their circuit of this world (null: there is no way round it) */
   shark: Promise<TurtleMesh>;
   patrol: Promise<Patrol | null>;
+  /** the nurse sharks' mesh, where they lie (null: nowhere), and what stands on the seabed (x, y, z, reach) */
+  nurse: Promise<TurtleMesh>;
+  rest: Promise<Rest | null>;
+  things: Promise<Float32Array>;
   /**
    * What the camera collides with. Nothing draws it, so the generator works it out after it has handed the
    * world over, and it arrives a moment later (about a tenth of a second).
@@ -119,6 +124,9 @@ export async function generateWorld(
   const whale = deferred<TurtleMesh>();
   const shark = deferred<TurtleMesh>();
   const patrol = deferred<Patrol | null>();
+  const nurse = deferred<TurtleMesh>();
+  const resting = deferred<Rest | null>();
+  const things = deferred<Float32Array>();
 
   // both workers start at once: one builds the meshes straight away, the other waits for the density field
   const workers = [createWorker(), createWorker()] as const;
@@ -137,9 +145,14 @@ export async function generateWorld(
       body.resolve(result.body);
       turtle.resolve(result.turtle);
     } else if (result.type === 'whale') whale.resolve(result.whale);
-    else if (result.type === 'sharks') shark.resolve(result.shark);
-    else if (result.type === 'patrol') patrol.resolve(result.patrol);
-    else if (result.type === 'world') grown.resolve(result.world);
+    else if (result.type === 'sharks') {
+      shark.resolve(result.shark);
+      nurse.resolve(result.nurse);
+    } else if (result.type === 'patrol') {
+      patrol.resolve(result.patrol);
+      resting.resolve(result.rest);
+      things.resolve(result.things);
+    } else if (result.type === 'world') grown.resolve(result.world);
     else collision.resolve(result.collision);
   };
   Promise.all([
@@ -172,6 +185,9 @@ export async function generateWorld(
     whale: whale.promise,
     shark: shark.promise,
     patrol: patrol.promise,
+    nurse: nurse.promise,
+    rest: resting.promise,
+    things: things.promise,
     collision: collision.promise,
   };
 }

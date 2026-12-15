@@ -23,7 +23,10 @@ for (const tuning of ['tuned', 'faithful']) {
       const passage = await chrome.page.evaluate(() => window.__hollowtide.passage());
       check(passage === 0, 'faithful: and no whale');
       const sharks = await chrome.page.evaluate(() => window.__hollowtide.sharks());
+      const pile = await chrome.page.evaluate(() => window.__hollowtide.nurses());
+      const bed = await chrome.page.evaluate(() => [...window.__hollowtide.stirs().slice(32, 36)]);
       check(sharks === null, 'faithful: and no sharks');
+      check(pile === null && bed.every((v) => v === 0), 'faithful: none asleep on the sand either, and no bed made');
       continue;
     }
     check(count > 60, `tuned: ${count} jellyfish in the water`);
@@ -193,6 +196,91 @@ for (const tuning of ['tuned', 'faithful']) {
     check(
       sharks.every((share) => share > 0.05),
       `from two metres above, each is in the middle of the picture (${sharks.map((share) => (share * 100).toFixed(0) + ' %').join(', ')} of it)`,
+    );
+
+    // ---- the nurse sharks: a place for the four of them on the sand, in water and not floating over it, off
+    // the reef sharks' way and clear of the kelp; drawn there; and stirred when they are told to be
+    const pile = await chrome.page.evaluate(async () => {
+      const h = window.__hollowtide;
+      const rest = h.nurses(null, 0);
+      if (!rest) return null;
+      const [x, y, z, facing, shelter] = rest.at;
+      const [way, kelp] = [h.patrol() ?? [], h.kelp()];
+      let [buried, floating, off, stalk] = [-99, -99, 99, 99];
+      for (let k = 0; k < 3; k++) {
+        const [px, py, pz, size, points] = rest.lie.slice(k * 8, k * 8 + 5);
+        // along its spine, half its length: its middle is in water there, and the sand is right under its belly
+        for (const along of [-0.4, 0, 0.4]) {
+          const [sx, sz] = [px + Math.cos(points) * along * size, pz + Math.sin(points) * along * size];
+          buried = Math.max(buried, h.harness.rockAt(sx, py, sz));
+          floating = Math.max(floating, -h.harness.rockAt(sx, py - 0.5, sz));
+        }
+      }
+      for (let i = 0; i < way.length; i += 4) off = Math.min(off, Math.hypot(way[i] - x, way[i + 2] - z));
+      for (let i = 0; i < kelp.length; i += 4) stalk = Math.min(stalk, Math.hypot(kelp[i] - x, kelp[i + 2] - z));
+      const pixels = async (png) => {
+        const bitmap = await createImageBitmap(await (await fetch(png)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        const side = Math.floor(bitmap.height / 3);
+        return context.getImageData((bitmap.width - side) >> 1, side, side, side).data;
+      };
+      // from four metres above the middle of the pile
+      const pose = [x + Math.cos(facing) * 0.1, y + 4, z + Math.sin(facing) * 0.1, x, y, z];
+      const withThem = await pixels(h.harness.capture(pose, h.moment).png);
+      h.harness.skipDraws('nurses');
+      const without = await pixels(h.harness.capture(pose, h.moment).png);
+      h.harness.skipDraws();
+      let n = 0;
+      for (let i = 0; i < withThem.length; i += 4)
+        if (Math.abs(withThem[i] - without[i]) + Math.abs(withThem[i + 1] - without[i + 1]) > 10) n++;
+      const top = 3 * 12;
+      const asleep = h.nurses(null, 0).drawn;
+      const awake = h.nurses(null, 1).drawn;
+      h.nurses(null, 0);
+      return {
+        at: rest.at,
+        shelter,
+        buried,
+        floating,
+        off,
+        stalk,
+        share: n / (withThem.length / 4),
+        lift: awake[top + 1] - asleep[top + 1],
+        effort: [asleep[top + 10], awake[top + 10]],
+        bed: [...h.stirs().slice(32, 36)],
+        start: Math.hypot(x - 10, z - 7),
+      };
+    });
+    check(
+      !!pile && pile.shelter >= 3 && pile.at[1] < -30,
+      `tuned: the nurse sharks have a place on the floor (${pile?.at
+        .slice(0, 3)
+        .map((v) => v.toFixed(1))
+        .join(
+          ', ',
+        )}), ${pile?.start.toFixed(0)} m from where the swimmer wakes, with rock on ${pile?.shelter} sides of eight`,
+    );
+    check(
+      !!pile && pile.buried < -0.02 && pile.floating < 0.02,
+      `the three on the sand lie on it along their length: in water (${(-pile?.buried).toFixed(2)} m of it at the least) with the sand under their bellies`,
+    );
+    check(
+      !!pile && pile.off >= 4 && pile.stalk >= 3.5,
+      `they are ${pile?.off.toFixed(1)} m off the reef sharks' way and ${pile?.stalk.toFixed(1)} m from the nearest kelp`,
+    );
+    check(
+      !!pile && pile.share > 0.08,
+      `from four metres above they are in the middle of the picture (${((pile?.share ?? 0) * 100).toFixed(0)} % of it)`,
+    );
+    check(
+      !!pile && pile.lift > 0.08 && pile.effort[1] > pile.effort[0] * 3,
+      `stirred, the one on top lifts itself ${pile?.lift.toFixed(2)} m and works its tail ${(pile?.effort[1] / pile?.effort[0]).toFixed(0)} times as hard`,
+    );
+    check(
+      !!pile && pile.bed[3] > 1 && pile.bed.slice(0, 3).every((v, i) => Math.abs(v - pile.at[i]) < 1e-3),
+      `and the shaders are told of their bed, ${pile?.bed[3]} m about its middle`,
     );
 
     // ---- looking at the biggest of them, from each of four sides: drawn, and only ever adding light

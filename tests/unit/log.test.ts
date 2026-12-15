@@ -69,13 +69,13 @@ describe('what there is to find', () => {
     const camera = createCamera();
     lookAt(camera, x, y, z, x, y, z - 10);
     const base = { time: 0, field: null, turtles: null, mantas: null, jellies: null, schools: [], whale: null };
-    const sharks = null;
-    return { camera, ...base, sharks, sparks: 0, lights: 1, reach: 1, ...over };
+    const [sharks, nurses] = [null, null];
+    return { camera, ...base, sharks, nurses, sparks: 0, lights: 1, reach: 1, ...over };
   };
 
-  it('is seventeen sights, each with a name, a line, a hint and a way of being seen', () => {
-    expect(SIGHTS).toHaveLength(17);
-    expect(new Set(SIGHTS.map((sight) => sight.id)).size).toBe(17);
+  it('is eighteen sights, each with a name, a line, a hint and a way of being seen', () => {
+    expect(SIGHTS).toHaveLength(18);
+    expect(new Set(SIGHTS.map((sight) => sight.id)).size).toBe(18);
     expect(Object.keys(SEEN).sort()).toEqual(SIGHTS.map((sight) => sight.id).sort());
     for (const sight of SIGHTS) {
       for (const text of [sight.name, sight.line, sight.hint]) expect(text.length, sight.id).toBeGreaterThan(1);
@@ -104,6 +104,33 @@ describe('what there is to find', () => {
     expect(passing(there, HOLD * 0.8, none)).toEqual([]);
     expect(passing(waters(120, -20, 120), 2, none)).toEqual([]);
     expect(passing(there, HOLD * 0.8, none)).toEqual([]);
+  });
+
+  it('the sharks are seen by looking at them from near by: not behind one, nor from far off', () => {
+    // (the swimmer here looks north, along -z)
+    const at = (nurses: number[] | null, sharks: number[][] | null = null) => waters(0, -40, 0, { nurses, sharks });
+    expect(SEEN.nurse!(at([0, -42, -5, 0]))).toBe(true);
+    expect(SEEN.nurse!(at([0, -42, 5, 0]))).toBe(false);
+    expect(SEEN.nurse!(at([0, -42, -14, 0]))).toBe(false);
+    expect(SEEN.nurse!(at(null))).toBe(false);
+    expect(
+      SEEN.reef!(
+        at(null, [
+          [40, -40, 0],
+          [0, -41, -8],
+        ]),
+      ),
+    ).toBe(true);
+    expect(
+      SEEN.reef!(
+        at(null, [
+          [40, -40, 0],
+          [0, -41, 8],
+        ]),
+      ),
+    ).toBe(false);
+    // a photograph takes them in from further off
+    expect(SEEN.nurse!({ ...at([0, -42, -14, 0]), reach: 2 })).toBe(true);
   });
 
   it('the tunnels are found inside them, the grotto well inside it, the surface just under it', () => {

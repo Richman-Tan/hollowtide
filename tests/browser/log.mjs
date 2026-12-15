@@ -44,7 +44,7 @@ const [X, B] = [2, 1];
 const pad = async (...pressed) => {
   const set = (pressed) =>
     chrome.page.evaluate((pressed) => {
-      const buttons = Array.from({ length: 17 }, (_, i) => ({
+      const buttons = Array.from({ length: 18 }, (_, i) => ({
         pressed: pressed.includes(i),
         value: +pressed.includes(i),
       }));
@@ -284,6 +284,39 @@ try {
     'reef sharks: not in the book with one below and behind, in it looking down at one from near by',
   );
 
+  // the nurse sharks, asleep on the sand: not found with one's back to them, found looking at them from near
+  // by; a swimmer who comes that close stirs them, which raises the silt; and they cannot be swum through
+  await chrome.page.evaluate(() => window.__hollowtide.unlog('nurse')); // (they lie not far from where the dive begins)
+  const pile = (await chrome.page.evaluate(() => window.__hollowtide.nurses())).at;
+  const [ox, oz] = [Math.cos(pile[3]), Math.sin(pile[3])];
+  const beside = [pile[0] + ox * 3.2, pile[1] + 1.2, pile[2] + oz * 3.2];
+  const calm = await chrome.page.evaluate(() => window.__hollowtide.silt().all);
+  await go(beside, [beside[0] + ox * 10, beside[1], beside[2] + oz * 10]);
+  await wait(900);
+  const pileBehind = (await found()).includes('nurse');
+  await go(beside, pile);
+  check(
+    !pileBehind && (await logged('nurse')),
+    'nurse sharks: not in the book with them behind the swimmer, in it looking at them from three metres off',
+  );
+  await wait(1800);
+  const roused = await chrome.page.evaluate(() => {
+    const h = window.__hollowtide;
+    return { stirred: h.nurses().stirred, silt: h.silt().all };
+  });
+  check(
+    roused.stirred > 0.4 && roused.silt > calm + 20,
+    `with the swimmer that close they stir (${roused.stirred.toFixed(2)} of the way), and ${roused.silt - calm} puffs of silt go up round them`,
+  );
+  await go([pile[0], pile[1] + 0.3, pile[2]], [pile[0] + ox * 9, pile[1], pile[2] + oz * 9]);
+  await wait(400);
+  const inPile = await chrome.page.evaluate(() => window.__hollowtide.harness.camera());
+  const out = Math.hypot(inPile.x - pile[0], inPile.y - pile[1], inPile.z - pile[2]);
+  check(
+    out > 0.95,
+    `a swimmer put in the middle of the pile is ${out.toFixed(1)} m from it a moment later: outside it`,
+  );
+
   const top = await open([0, -2, 0], [10, -2, 7], [20, -2, 20]);
   await go(top, [top[0], 0, top[2] - 4]);
   check(await logged('surface'), 'surface: in the book from just under it');
@@ -300,7 +333,7 @@ try {
     top: document.getElementById('found').getBoundingClientRect().top,
   }));
   check(
-    /^Logged · \d+ of 17/.test(card.small) &&
+    /^Logged · \d+ of 18/.test(card.small) &&
       card.name.length > 3 &&
       card.line.length > 10 &&
       card.picture === 384 &&
@@ -310,7 +343,7 @@ try {
 
   const firstCard = await chrome.page.evaluate(() => window.__firstCard);
   check(
-    /^Logged · 1 of 17 · J opens the logbook$/.test(firstCard ?? ''),
+    /^Logged · 1 of 18 · J opens the logbook$/.test(firstCard ?? ''),
     `the first card of all says how the book is opened: "${firstCard}"`,
   );
 
@@ -337,11 +370,11 @@ try {
     `J opens the book over the paused world (${opened.state})`,
   );
   check(
-    opened.cards === 17 && opened.pictures === inBook && opened.sought === 17 - inBook && opened.inside,
+    opened.cards === 18 && opened.pictures === inBook && opened.sought === 18 - inBook && opened.inside,
     `it has a card for each of the seventeen: ${opened.pictures} with a picture, ${opened.sought} still to find`,
   );
   check(
-    opened.count.startsWith(`${inBook} of 17 found`) && opened.button === `Logbook ${inBook}/17`,
+    opened.count.startsWith(`${inBook} of 18 found`) && opened.button === `Logbook ${inBook}/18`,
     `and says how many: "${opened.count}", and on the panel's button "${opened.button}"`,
   );
   check(
@@ -349,7 +382,7 @@ try {
     `a sight found has its name, its line, the light and the depth: "${opened.aFound}"`,
   );
   check(
-    (opened.aSought ?? '').length > 3 || inBook === 17,
+    (opened.aSought ?? '').length > 3 || inBook === 18,
     `one still to find has a hint and no name: "${opened.aSought}"`,
   );
   await chrome.page.keyboard.press('KeyJ');
@@ -408,7 +441,7 @@ try {
   await chrome.open(host.origin + '/?level=2', { tuning: 'tuned' });
   await dive();
   check(
-    (await text('open-log')) === `Logbook ${kept}/17`,
+    (await text('open-log')) === `Logbook ${kept}/18`,
     `the next visit has the book as it was left: ${await text('open-log')}`,
   );
   await chrome.page.keyboard.press('KeyJ');
@@ -423,7 +456,7 @@ try {
   await wait(300);
   const emptied = await pageNow();
   check(
-    /again/.test(asked) && still === kept && emptied.pictures === 0 && emptied.button === 'Logbook 0/17',
+    /again/.test(asked) && still === kept && emptied.pictures === 0 && emptied.button === 'Logbook 0/18',
     `a new book is asked for twice ("${asked}"), and then it is empty`,
   );
 

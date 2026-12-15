@@ -5,6 +5,8 @@
 
 // small rocks vanish at this share of the distance their instance gives (1: as the generator placed them)
 override ROCK_FADE: f32 = 1.;
+// what is smaller than this is cleared from under the nurse sharks (life/nurse.ts has the same number)
+const CLEARED = .6;
 
 struct SolidVertex {
   @location(0) position: vec3f, // in the mesh's own space
@@ -32,6 +34,10 @@ fn solidVertex(v: SolidVertex) -> SolidVarying {
   var scale = v.placement.w;
   // small rocks shrink to nothing as they near their draw distance, instead of popping (not in the shadow bake)
   if (v.material.x < 1.5 && v.material.z > 1.5 && frame.res.x > 0.) { let gone = v.material.z * ROCK_FADE; scale *= 1. - smoothRamp(gone * .7, gone, distance(v.placement.xyz, frame.camPos) / frame.detail); }
+  // Not in the original (there is no bed there): where the nurse sharks lie (render/stir.ts), the small rocks
+  // and sponges that were scattered on that bit of seabed are not drawn.
+  let bed = stir.bed; let off = v.placement.xyz - bed.xyz;
+  if (bed.w > 0. && v.placement.w < CLEARED && abs(off.y) < 1.6 && length(off.xz) < bed.w) { scale = 0.; }
   var world = v.placement.xyz + rotate(v.rotation, v.position * scale);
   world.y += sin(frame.time * .3 + v.material.y * 40.) * v.material.w; // floating boulders bob
   o.clip = frame.viewProj * vec4f(world, 1.); o.world = world; o.normal = rotate(v.rotation, v.normal.xyz); o.objectPosition = v.position * v.placement.w + v.material.y * 37.; o.objectNormal = v.normal.xyz;

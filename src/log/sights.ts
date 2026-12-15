@@ -1,4 +1,4 @@
-// What there is to find: seventeen sights, and how the page tells that one has been seen.
+// What there is to find: eighteen sights, and how the page tells that one has been seen.
 //
 // A place is found by going there: within a few metres of it, which none of the six viewpoints is. An animal by
 // seeing it: near, in the middle of the view, with no rock in the way, for half a second. A wonder each in its
@@ -105,6 +105,12 @@ export const SIGHTS: readonly Sight[] = [
     hint: 'Three grey shapes go round the canyon floors. Keep low in the main canyon, and wait.',
   },
   {
+    id: 'nurse',
+    name: 'Nurse sharks',
+    line: 'Four of them asleep in a heap on the sand, as they are all day. Come close and one of them stirs.',
+    hint: 'Something sleeps on the sand where the rock gives shelter. Look low, along the foot of the walls.',
+  },
+  {
     id: 'surface',
     name: 'The underside of the sea',
     line: 'The ceiling of this place, never still.',
@@ -140,6 +146,8 @@ export interface Waters {
   whale: readonly number[] | null;
   /** where each reef shark is (x, y, z first), if there are any */
   sharks: readonly (readonly number[])[] | null;
+  /** where the nurse sharks lie (x, y, z first), if they have a place */
+  nurses: readonly number[] | null;
   /** sparks the swimmer has stirred up by moonlight in this dive */
   sparks: number;
   /** how many of the three lights have been dived in */
@@ -226,6 +234,7 @@ export const SEEN: Readonly<Record<string, (waters: Waters) => boolean>> = {
     }),
   whale: (w) => !!w.whale && inView(w, w.whale[0]!, w.whale[1]!, w.whale[2]!, 34 * w.reach),
   reef: (w) => !!w.sharks && w.sharks.some((p) => inView(w, p[0]!, p[1]!, p[2]!, 11 * w.reach)),
+  nurse: (w) => !!w.nurses && inView(w, w.nurses[0]!, w.nurses[1]! + 0.3, w.nurses[2]!, 8 * w.reach),
   surface: (w) => w.camera.y > -2.6,
   glow: (w) => w.sparks >= 150,
   lights: (w) => w.lights > 2,

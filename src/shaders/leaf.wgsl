@@ -117,6 +117,9 @@ fn leafVertex(@builtin(vertex_index) index: u32, leaf: LeafInstance) -> LeafVary
       moved += away / max(d, .001) * (gap * gap / max(reach, .001)) * select(-.16, .5, thing.w > 0.);
     }
     p += moved * limber * limber;
+    // and where something lies on the seabed (the nurse sharks), what is rooted under it is pressed flat
+    let bed = stir.bed; let off = leaf.base.xyz - bed.xyz;
+    if (bed.w > 0. && abs(off.y) < 1.6) { p = mix(leaf.base.xyz, p, smoothRamp(bed.w * .72, bed.w, length(off.xz))); }
   }
   o.clip = frame.viewProj * vec4f(p, 1.); o.world = p; o.normal = normalize(N2 + side * u * .55 - T * cos(v * 10. + s2 * 30. + t * .6) * u * .7 * nearK); o.uv = vec2f(u, v);
   o.color = color; o.look = look; o.seeds = vec2f(s1, s2); o.sparkle = sparkle;

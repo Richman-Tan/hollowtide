@@ -5,8 +5,9 @@ import { createStirData, createWake, OWN_STIRS, setStir, Stir, STIRS, swimmerSti
 import creatures from '../../src/shaders/creatures.wgsl';
 
 describe('what stirs the water', () => {
-  it('is eight places and reaches in a row, laid out as the shaders read them', () => {
-    expect(Stir.size).toBe(STIRS * 16);
+  it('is eight places and reaches in a row and the bed after them, laid out as the shaders read them', () => {
+    expect(Stir.size).toBe(STIRS * 16 + 16);
+    expect(Stir.offset).toEqual({ things: 0, bed: STIRS * 16 });
     expect(Stir.wgsl).toContain(`things: array<vec4f, ${STIRS}>`);
     // (a row of vectors is laid out as one vector after another, and what follows it starts on a boundary)
     const mixed = struct('Mixed', { a: 'f32', row: 'array<vec4f, 3>', b: 'f32' });

@@ -5,7 +5,7 @@
 //
 // Three of them go round the canyons on a circuit charted when the world is made (life/patrol.ts): two together,
 // the third alone half a lap behind.
-import { melt, sculpt, smoothstep } from '../body/sculpt';
+import { capsule, melt, sculpt, smoothstep } from '../body/sculpt';
 import type { Camera } from '../camera/camera';
 import { patrolAt, STRAY, type Patrol } from './patrol';
 import type { TurtleMesh } from './turtle';
@@ -34,14 +34,31 @@ const GIRTH = [
   [-0.5, 0.032, 0.03, 0.022],
   [-0.56, 0.004, 0.004, 0.004],
 ] as const;
+/**
+ * And a nurse shark's, sculpted to the same length (it is drawn half as large again): the head broad and flat,
+ * the body low.
+ */
+const NURSE_GIRTH = [
+  [0.76, 0.004, 0.004, 0.004],
+  [0.735, 0.022, 0.02, 0.062],
+  [0.66, 0.042, 0.034, 0.108],
+  [0.52, 0.07, 0.058, 0.13],
+  [0.34, 0.098, 0.086, 0.128],
+  [0.12, 0.11, 0.098, 0.112],
+  [-0.08, 0.1, 0.09, 0.092],
+  [-0.26, 0.078, 0.07, 0.066],
+  [-0.4, 0.052, 0.046, 0.042],
+  [-0.5, 0.034, 0.03, 0.024],
+  [-0.56, 0.004, 0.004, 0.004],
+] as const;
 const girth: number[] = [];
 
-function trunk(x: number, y: number, z: number): number {
-  girthAt(GIRTH, z, girth);
+function trunk(table: readonly (readonly number[])[], x: number, y: number, z: number): number {
+  girthAt(table, z, girth);
   const h = y > 0 ? girth[1]! : girth[2]!;
   const w = girth[3]!;
   const d = (Math.hypot(x / w, y / h) - 1) * Math.min(w, h);
-  const beyond = Math.max(z - GIRTH[0]![0], GIRTH[GIRTH.length - 1]![0] - z, 0);
+  const beyond = Math.max(z - table[0]![0]!, table[table.length - 1]![0]! - z, 0);
   return beyond ? Math.hypot(Math.max(d, 0), beyond) : d;
 }
 
@@ -49,7 +66,8 @@ function trunk(x: number, y: number, z: number): number {
  * The fins: from, to, the plane each lies in (what it is square to), its chord and its thickness; whether there
  * is one on each side; and whether it is the tail fin (which swings on its own).
  */
-const FINS: readonly (readonly [number[], number[], number[], number, number, boolean, boolean])[] = [
+type Fin = readonly [number[], number[], number[], number, number, boolean, boolean];
+const FINS: readonly Fin[] = [
   [[0, 0.1, 0.13], [0, 0.335, -0.075], [1, 0, 0], 0.088, 0.013, false, false], // the first dorsal: tall, swept back
   [[0, 0.06, -0.3], [0, 0.125, -0.385], [1, 0, 0], 0.032, 0.011, false, false], // the second
   [[0.075, -0.07, 0.28], [0.38, -0.175, 0.03], [0.32, 1, 0.12], 0.078, 0.013, true, false], // the pectorals
@@ -58,27 +76,45 @@ const FINS: readonly (readonly [number[], number[], number[], number, number, bo
   [[0, 0.005, -0.49], [0, 0.275, -0.8], [1, 0, 0], 0.066, 0.012, false, true], // the tail: the long upper lobe
   [[0, -0.005, -0.49], [0, -0.155, -0.635], [1, 0, 0], 0.05, 0.012, false, true], // and the lower
 ];
-const finAt = (i: number, x: number, y: number, z: number) => {
-  const [a, b, flat, chord, thick, both] = FINS[i]!;
+/** A nurse shark's: two rounded dorsals of a size, set far back; broad pectorals held flat; a long low tail. */
+const NURSE_FINS: readonly Fin[] = [
+  [[0, 0.1, -0.14], [0, 0.13, -0.18], [1, 0, 0], 0.09, 0.013, false, false],
+  [[0, 0.075, -0.32], [0, 0.1, -0.355], [1, 0, 0], 0.075, 0.012, false, false],
+  [[0.09, -0.04, 0.3], [0.33, -0.064, 0.1], [0.12, 1, 0.05], 0.098, 0.013, true, false],
+  [[0.03, -0.066, -0.14], [0.13, -0.09, -0.25], [0.25, 1, 0], 0.046, 0.011, true, false],
+  [[0, -0.04, -0.36], [0, -0.088, -0.44], [1, 0, 0], 0.034, 0.011, false, false],
+  [[0, 0.005, -0.49], [0, 0.092, -0.8], [1, 0, 0], 0.06, 0.012, false, true],
+  [[0, -0.005, -0.5], [0, -0.058, -0.6], [1, 0, 0], 0.034, 0.012, false, true],
+];
+const finAt = (fins: readonly Fin[], i: number, x: number, y: number, z: number) => {
+  const [a, b, flat, chord, thick, both] = fins[i]!;
   return fin(both ? Math.abs(x) : x, y, z, a, b, flat, chord, thick);
 };
 
-export function buildShark(): TurtleMesh {
+/** A nurse shark's barbels: one under each nostril, at the front of its snout (x mirrored for the other). */
+const BARBEL = [
+  [0.03, -0.014, 0.74],
+  [0.034, -0.038, 0.75],
+] as const;
+
+/** A reef shark, or (with `nurse`) a nurse shark. */
+export function buildShark(nurse = false): TurtleMesh {
+  const [table, fins] = nurse ? [NURSE_GIRTH, NURSE_FINS] : [GIRTH, FINS];
   const mesh = sculpt({
     distance(x, y, z) {
-      let d = trunk(x, y, z);
-      for (let i = 0; i < FINS.length; i++) d = melt(d, finAt(i, x, y, z), 0.022);
-      return d;
+      let d = trunk(table, x, y, z);
+      for (let i = 0; i < fins.length; i++) d = melt(d, finAt(fins, i, x, y, z), 0.022);
+      return nurse ? melt(d, capsule(Math.abs(x), y, z, BARBEL[0], BARBEL[1], 0.007, 0.0045), 0.005) : d;
     },
     describe(x, y, z, out) {
       out[0] = out[1] = out[2] = out[3] = 0;
-      let [nearest, least] = [-1, trunk(x, y, z)];
-      for (let i = 0; i < FINS.length; i++) {
-        const d = finAt(i, x, y, z);
+      let [nearest, least] = [-1, trunk(table, x, y, z)];
+      for (let i = 0; i < fins.length; i++) {
+        const d = finAt(fins, i, x, y, z);
         if (d < least) [nearest, least] = [i, d];
       }
       if (nearest < 0) return;
-      const [a, b, , , , both, tail] = FINS[nearest]!;
+      const [a, b, , , , both, tail] = fins[nearest]!;
       // how far out along the fin, from where it leaves the body to its tip
       const [ux, uy, uz] = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
       const out1 = ((both ? Math.abs(x) : x) - a[0]!) * ux + (y - a[1]!) * uy + (z - a[2]!) * uz;
@@ -87,8 +123,8 @@ export function buildShark(): TurtleMesh {
       if (tail) out[2] = smoothstep(SHARK_STOCK[2] + 0.02, SHARK_STOCK[2] - 0.1, z);
     },
     // (a fin reaches a little past the point it is drawn to: the box has room for that)
-    min: [-0.48, -0.26, -0.92],
-    max: [0.48, 0.44, 0.8],
+    min: nurse ? [-0.46, -0.2, -0.92] : [-0.48, -0.26, -0.92],
+    max: nurse ? [0.46, 0.28, 0.8] : [0.48, 0.44, 0.8],
     voxel: 0.0105,
   });
   return { vertices: new Uint8Array(mesh.vertices), indices: mesh.indices };

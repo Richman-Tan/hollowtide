@@ -4,6 +4,7 @@
 // the ground map, which need nothing from the first. Nothing here touches the GPU or the page.
 import { buildBody } from '../body/meshes';
 import { buildTurtle } from '../life/turtle';
+import { findRest, standing } from '../life/nurse';
 import { chartPatrol } from '../life/patrol';
 import { buildShark } from '../life/shark';
 import { buildWhale } from '../life/whale';
@@ -67,8 +68,8 @@ async function buildSetPieces(scope: WorkerScope, level: Level, checksums: boole
   // (and the whale after them: she is not here for the first half minute, and the arms are not to wait for her)
   const whale = buildWhale();
   scope.postMessage({ type: 'whale', whale }, buffersOf([whale]));
-  const shark = buildShark();
-  scope.postMessage({ type: 'sharks', shark }, buffersOf([shark]));
+  const [shark, nurse] = [buildShark(), buildShark(true)];
+  scope.postMessage({ type: 'sharks', shark, nurse }, buffersOf([shark, nurse]));
   scope.postMessage({ type: 'done' }, []);
 }
 
@@ -144,15 +145,19 @@ async function generate(
   };
   // (the kelp goes with the world: what is worked out from it afterwards has its own copy)
   const kelp = scattered.kelp.slice();
+  const things = standing(scattered);
   scope.postMessage({ type: 'world', world }, buffersOf(world));
 
   // last, because nothing on screen waits for it: the page can show the world while this is worked out
   const collision = buildCollisionField(density);
   await made('collisionIndex', collision.index);
   await made('collisionBricks', collision.bricks);
-  // (copied, not handed over: the sharks' circuit is charted from it here, where it costs the page nothing)
+  // (copied, not handed over: the sharks' circuit is charted from it here, where it costs the page nothing, and
+  // the place where the nurse sharks lie is found)
   scope.postMessage({ type: 'collision', collision }, []);
-  scope.postMessage({ type: 'patrol', patrol: chartPatrol(collision, kelp) }, []);
+  const patrol = chartPatrol(collision, kelp);
+  const rest = findRest(collision, kelp, things, patrol);
+  scope.postMessage({ type: 'patrol', patrol, rest, things }, [things.buffer as ArrayBuffer]);
   scope.postMessage({ type: 'done' }, []);
 }
 

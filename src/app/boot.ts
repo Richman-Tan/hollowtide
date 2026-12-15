@@ -65,10 +65,11 @@ import {
 } from './lines';
 import { createPhoto, type Photo } from './photo';
 import { createGlow, SPARK_LIFE, stir, stirLife, stirSharks, stirSwimmer, stirWhale } from '../life/glow';
+import { BED, createSleep, findRest, keepOff, NURSES, nursesAt, type Rest } from '../life/nurse';
 import { chartPatrol, type Patrol } from '../life/patrol';
 import { createShoal, SHARK_FLOATS, SHARKS, sharksAt } from '../life/shark';
 import { createSilt, raise, SILT_LIFE, stirSeabed } from '../life/silt';
-import { createWake, setStir, swimmerStirs } from '../render/stir';
+import { createWake, setBed, setStir, swimmerStirs } from '../render/stir';
 import {
   chartPassageGently,
   FIRST_AFTER,
@@ -143,6 +144,16 @@ declare global {
       patrol?: () => number[] | null;
       /** harness builds: charts the circuit again on the page, and says what came of it */
       chart?: (ring?: [number, number][]) => string;
+      /**
+       * harness builds: where the nurse sharks lie (the middle of the pile and the way it faces; then eight
+       * floats a sleeper), how far they are stirred, and how they are drawn; or null if they have no place.
+       * Given places to look near (x, z each), they are moved to the first that has room for them; given how
+       * far they are stirred, they are drawn so.
+       */
+      nurses?: (
+        haunts?: [number, number][] | null,
+        stirred?: number,
+      ) => { at: number[]; lie: number[]; stirred: number; drawn: number[] } | null;
       /** harness builds: what stirs the water (render/stir.ts: four floats a thing), as the shaders are given it */
       stirs?: () => Float32Array;
       /** harness builds: puffs of silt raised so far, and whether any are being drawn; given a place, raises some under it */
@@ -419,6 +430,17 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
     let patrol: Patrol | null = null;
     const sharks = new Float32Array(SHARK_FLOATS * SHARKS);
     const shoal = createShoal();
+    /** the nurse sharks: where they lie in this world, how they lie now, and how far they are stirred */
+    let rest: Rest | null = null;
+    let keptThings: Float32Array = new Float32Array(0);
+    const nurses = new Float32Array(SHARK_FLOATS * NURSES);
+    const sleep = createSleep();
+    /** They have a place: what grows there is pressed flat, and what is small is cleared from it (render/stir.ts). */
+    const bedDown = (bed: Rest | null) => {
+      rest = bed;
+      setBed(renderer.scene.stirData, bed?.at[0] ?? 0, bed?.at[1] ?? 0, bed?.at[2] ?? 0, bed ? BED : 0);
+      if (!bed) renderer.nurses = null;
+    };
     let viewpoints: number[][] = [];
     if (source === 'reference') {
       menu.progress('Loading the reference world…', 0.5);
@@ -461,6 +483,11 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           const [circuit, shark] = await Promise.all([made.patrol, made.shark]);
           if (circuit) renderer.setSharks(shark);
           patrol = circuit;
+          // and so was the place where the nurse sharks lie, if this world has one
+          const [bed, nurse] = await Promise.all([made.rest, made.nurse]);
+          if (bed) renderer.setNurses(nurse);
+          bedDown(bed);
+          if (__HARNESS__) keptThings = await made.things;
         }
         // (told last: tests take this as the sign that everything that lives here has been placed)
         if (harness) harness.collision = field;
@@ -586,6 +613,7 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
       schools: [],
       whale: null,
       sharks: null,
+      nurses: null,
       sparks: 0,
       lights: 0,
       reach: 1,
@@ -680,6 +708,14 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         const said: string[] = [];
         const charted = collision && chartPatrol(collision, keptKelp, ring, (what) => said.push(what));
         return said.join('; ') || (charted ? `a way of ${charted.length} m` : 'nothing to chart from');
+      };
+      hook.nurses = (haunts, stirred) => {
+        if (haunts && collision) bedDown(findRest(collision, keptKelp, keptThings, patrol, haunts));
+        if (!rest) return null;
+        if (stirred !== undefined) sleep.stirred = stirred;
+        nursesAt(rest, time, 0, camera, sleep, nurses);
+        renderer.nurses = nurses;
+        return { at: [...rest.at], lie: [...rest.lie], stirred: sleep.stirred, drawn: [...nurses] };
       };
       hook.sharks = (at) => {
         if (!patrol) return null;
@@ -975,6 +1011,14 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
         renderer.sharks = sharks;
         waters.sharks = shoal.where;
       }
+      // the nurse sharks, asleep: a swimmer who comes close stirs them, and cannot swim through them
+      if (rest) {
+        const swimming = dived && !menu.home && tour < 0 && !shots.on;
+        if (swimming) keepOff(camera, rest);
+        nursesAt(rest, time, swimming ? dt : 0, camera, sleep, nurses);
+        renderer.nurses = nurses;
+        waters.nurses = rest.at;
+      }
       const turned = dt > 0 ? 1 / dt : 0;
       stepBody(
         body,
@@ -1045,6 +1089,11 @@ export async function bootMain(createWorker: () => Worker): Promise<void> {
           const [kick, wash] = breathing ? [body.swim * free, body.throttle] : [0, 0];
           const pull = breathing ? body.swim * strokePull(body.phase) * free : 0;
           stirSeabed(silt, collision, camera, time, dt, kick, pull, wash, speed, Math.random);
+        }
+        // (and round the nurse sharks as they stir)
+        if (rest && collision && sleep.rising > 0.02) {
+          const [x, y, z] = rest.at as [number, number, number];
+          raise(silt, 7, collision, time, dt, 110 * sleep.rising, x, y + 0.6, z, 2, 1.7, 0, 0, Math.random);
         }
         if (silt.fresh) {
           renderer.setSilt(silt.data, silt.next, silt.fresh);

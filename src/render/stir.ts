@@ -1,6 +1,7 @@
 // What stirs the water: the few things that move enough of it for plants to lean away from them and fish to
 // make way (shaders/leaf.wgsl, shaders/creatures.wgsl). The swimmer, the swimmer's own wake, the whale, the
-// sharks. Each is a place and a reach in metres; a reach of 0 is nothing there.
+// sharks. Each is a place and a reach in metres; a reach of 0 is nothing there. And one place where something
+// lies on the seabed (the nurse sharks' bed): what grows within it is pressed flat.
 import type { Camera } from '../camera/camera';
 import { struct } from '../gpu/struct';
 
@@ -8,13 +9,18 @@ import { struct } from '../gpu/struct';
 export const STIRS = 8;
 export const OWN_STIRS = 3;
 
-export const Stir = struct('Stir', { things: 'array<vec4f, 8>' });
+export const Stir = struct('Stir', { things: 'array<vec4f, 8>', bed: 'vec4f' });
 
 export const createStirData = (): Float32Array => new Float32Array(Stir.size / 4);
 
 /** Puts a thing in place `i`: where it is and how far it moves the water (0: it is not there). */
 export function setStir(data: Float32Array, i: number, x: number, y: number, z: number, reach: number): void {
   data.set([x, y, z, reach], i * 4);
+}
+
+/** Where something lies on the seabed, and how far from its middle nothing stands up (0: nowhere). */
+export function setBed(data: Float32Array, x: number, y: number, z: number, reach: number): void {
+  data.set([x, y, z, reach], STIRS * 4);
 }
 
 /** How far the swimmer's chest and fins move the water, and how far behind the eye they are, in seconds of swimming. */

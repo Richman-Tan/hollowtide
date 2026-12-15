@@ -29,13 +29,17 @@ const instanceLayout = (vectors: number): GPUVertexBufferLayout => ({
   })),
 });
 
-export interface Turtles {
+export interface Flock {
   /** The mesh, and each animal's own numbers: eight floats a turtle (life/turtle.ts), twelve a whale. */
   set(mesh: TurtleMesh, instances: Float32Array): void;
   /** The animals' numbers again, where they change (as many as were set). */
   move(instances: Float32Array): void;
   /** Draws them into a scene pass the renderer has begun. */
   encode(pass: GPURenderPassEncoder): void;
+}
+export interface Turtles extends Flock {
+  /** Animals of another shape that the same shaders draw (the nurse sharks, by the reef sharks'). */
+  another(): Flock;
   /**
    * Makes the shaders again, in the light now set (gpu/shader.ts). Resolves when they are ready with a function
    * that puts them to use: the renderer calls those of all its passes together, so that no frame is drawn half
@@ -79,9 +83,6 @@ async function createSculpted(
     });
   };
   let pipeline = await build();
-  let buffers: { vertices: GPUBuffer; indices: GPUBuffer; instances: GPUBuffer } | null = null;
-  let indexCount = 0;
-  let count = 0;
   const filled = (label: string, usage: number, data: Uint8Array | Uint32Array | Float32Array) => {
     const buffer = device.createBuffer({
       label,
@@ -91,32 +92,41 @@ async function createSculpted(
     queue.writeBuffer(buffer, 0, data);
     return buffer;
   };
+  const flock = (): Flock => {
+    let buffers: { vertices: GPUBuffer; indices: GPUBuffer; instances: GPUBuffer } | null = null;
+    let indexCount = 0;
+    let count = 0;
+    return {
+      set(mesh, instances) {
+        if (buffers) for (const buffer of Object.values(buffers)) buffer.destroy();
+        buffers = {
+          vertices: filled(name + ' vertices', GPUBufferUsage.VERTEX, mesh.vertices),
+          indices: filled(name + ' indices', GPUBufferUsage.INDEX, mesh.indices),
+          instances: filled(name + 's', GPUBufferUsage.VERTEX, instances),
+        };
+        indexCount = mesh.indices.length;
+        count = instances.length / (vectors * 4);
+      },
+      move(instances) {
+        if (buffers) queue.writeBuffer(buffers.instances, 0, instances);
+      },
+      encode(pass) {
+        if (!buffers || !count) return;
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, scene.bindGroup);
+        pass.setVertexBuffer(0, buffers.vertices);
+        pass.setVertexBuffer(1, buffers.instances);
+        pass.setIndexBuffer(buffers.indices, 'uint32');
+        pass.drawIndexed(indexCount, count);
+      },
+    };
+  };
   return {
+    ...flock(),
+    another: flock,
     relight: async () => {
       const next = await build();
       return () => void (pipeline = next);
-    },
-    set(mesh, instances) {
-      if (buffers) for (const buffer of Object.values(buffers)) buffer.destroy();
-      buffers = {
-        vertices: filled(name + ' vertices', GPUBufferUsage.VERTEX, mesh.vertices),
-        indices: filled(name + ' indices', GPUBufferUsage.INDEX, mesh.indices),
-        instances: filled(name + 's', GPUBufferUsage.VERTEX, instances),
-      };
-      indexCount = mesh.indices.length;
-      count = instances.length / (vectors * 4);
-    },
-    move(instances) {
-      if (buffers) queue.writeBuffer(buffers.instances, 0, instances);
-    },
-    encode(pass) {
-      if (!buffers || !count) return;
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, scene.bindGroup);
-      pass.setVertexBuffer(0, buffers.vertices);
-      pass.setVertexBuffer(1, buffers.instances);
-      pass.setIndexBuffer(buffers.indices, 'uint32');
-      pass.drawIndexed(indexCount, count);
     },
   };
 }

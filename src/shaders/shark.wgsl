@@ -5,11 +5,16 @@
 // answering the other way, the tail fin trailing, the body bent into a turn. The mesh tells each vertex whether
 // it is on a fin (1) or the tail fin (2), how far out along it, and how much of the tail fin's own swing moves
 // it. The numbers below are that file's, and a test holds them equal.
+//
+// And the nurse sharks asleep on the sand (life/nurse.ts), which are sculpted to the same length from other
+// numbers: an animal whose own number is 1 or more is one of those. It lies curled as it is told to, only its
+// tail sways, and its gills work.
 const LENGTH = 1.63; // from the snout to the tip of the tail, metres
 const NOSE = .76; // where the snout is along z
 const STOCK = vec3f(0., 0., -.5); // what the tail fin swings about
 const EYE = vec3f(.074, .024, .585);
 const GILLS = vec2f(.37, .03); // where the first gill slit is along z, and how far apart they are
+const NURSE_EYE = vec3f(.106, .022, .6); // a nurse shark's: small, and far out on its broad head
 
 struct SharkVertex {
   @location(0) position: vec3f, // x to its right, y up, z the way it swims
@@ -20,6 +25,8 @@ struct SharkVertex {
   @location(4) heading: vec4f, // the way it swims, and how far it is rolled
   @location(5) motion: vec4f, // the tail's beat, how it is bent into a turn, how hard it swims, a number of its own
 }
+// how far a nurse shark's gills are open: they pump water over them where a swimming shark has no need to
+fn pump(seed: f32) -> f32 { return .5 + .5 * sin(frame.time * 2.4 + seed * 23.); }
 struct SharkVarying {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -50,6 +57,9 @@ fn sharkVertex(v: SharkVertex) -> SharkVarying {
   let S2 = S * cos(lean) + Up * sin(lean); Up = Up * cos(lean) - S * sin(lean); S = S2;
   let beat = v.motion.x; let turn = v.motion.y; let effort = v.motion.z;
   var l = v.position; var n = v.normal.xyz;
+  let nurse = step(1., v.motion.w);
+  // (its gills: the sides of the head behind the eye swell and fall)
+  l.x += sign(l.x) * nurse * .011 * pump(v.motion.w) * smoothRamp(.2, .3, l.z) * smoothRamp(.5, .4, l.z) * smoothRamp(.04, .09, abs(l.x)) * f32(v.rig.x == 0u);
   if (v.rig.x == 2u) {
     // the tail fin trails: it is turned against the water as the stock carries it across
     let trail = .5 * effort * cos(beat - LAG + .6) * f32(v.rig.z) / 255.;
@@ -59,7 +69,8 @@ fn sharkVertex(v: SharkVertex) -> SharkVarying {
   // through the animal there. On top of the stroke, both ends are carried into the turn it is making.
   let u = (NOSE - l.z) / LENGTH;
   let wave = beat - LAG * u;
-  let far = REACH * effort * swing(u);
+  // (one that lies on the sand keeps its head still: only the hind half of it sways)
+  let far = REACH * effort * swing(u) * mix(1., smoothRamp(.42, .85, u), nurse);
   let into = u - .36;
   let across = far * sin(wave) + BEND * turn * into * into * 4.;
   let slope = -(REACH * effort * swingSlope(u) * sin(wave) - far * LAG * cos(wave) + BEND * turn * into * 8.) / LENGTH;
@@ -94,15 +105,22 @@ fn sharkFragment(v: SharkVarying) -> @location(0) vec4f {
   skin = mix(skin, white * .8, fin * smoothRamp(.2, -.5, v.bindNormal.y) * .5);
   skin = mix(skin, white, smoothRamp(.16, .04, abs(tip - .58)) * .55);
   skin = mix(skin, vec3f(.008), smoothRamp(.66, .8, tip + (mottle.b - .5) * .1));
-  // five gill slits before the pectoral fin
+  // a nurse shark is the colour of wet sand all over: tawny above with darker clouding, paler under the chin
+  // and the belly with no line between, its fins a little darker at the edge
+  let nurse = step(1., v.seed);
+  let tawny = mix(vec3f(.3, .19, .085), vec3f(.4, .285, .14), mottle.g) * (.86 + .28 * fine.b) * (1. - .3 * smoothRamp(.45, .7, mottle.r));
+  var sandy = mix(tawny, vec3f(.5, .43, .32), smoothRamp(.01, -.09, l.y) * (1. - fin) * .8);
+  sandy *= 1. - .3 * smoothRamp(.55, .95, tip);
+  skin = mix(skin, sandy, nurse);
+  // five gill slits before the pectoral fin (a nurse shark's open and close as it pumps)
   let gill = (GILLS.x - l.z) / GILLS.y;
   let slit = smoothRamp(.2, .07, abs(fract(gill + .5) - .5)) * step(-.5, gill) * step(gill, 4.5)
-    * smoothRamp(.062, .03, abs(l.y - .012)) * step(.05, ax) * (1. - fin);
-  skin *= 1. - .7 * slit;
-  // the eye: round and black, in a pale ring
-  let toEye = length(vec3f(ax, l.yz) - EYE);
+    * smoothRamp(mix(.062, .026, nurse), mix(.03, .012, nurse), abs(l.y - mix(.012, -.012, nurse))) * step(.05, ax) * (1. - fin);
+  skin *= 1. - mix(.7, .2 + .4 * pump(v.seed), nurse) * slit;
+  // the eye: round and black, in a pale ring (a nurse shark's is small and pale-rimmed)
+  let toEye = length(vec3f(ax, l.yz) - mix(EYE, NURSE_EYE, nurse)) * mix(1., 1.9, nurse);
   let eye = smoothRamp(.017, .012, toEye);
-  let albedo = mix(mix(skin, white * .9, smoothRamp(.03, .019, toEye) * .5), vec3f(.004), eye);
+  let albedo = mix(mix(skin, mix(white * .9, skin * 1.5, nurse), smoothRamp(.03, .019, toEye) * .5), vec3f(.004), eye);
 
   // ---- and how it is lit
   let L = frame.sunDir; let V = normalize(frame.camPos - v.world);
