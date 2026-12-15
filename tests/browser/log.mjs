@@ -44,7 +44,7 @@ const [X, B] = [2, 1];
 const pad = async (...pressed) => {
   const set = (pressed) =>
     chrome.page.evaluate((pressed) => {
-      const buttons = Array.from({ length: 18 }, (_, i) => ({
+      const buttons = Array.from({ length: 17 }, (_, i) => ({
         pressed: pressed.includes(i),
         value: +pressed.includes(i),
       }));
@@ -74,8 +74,9 @@ try {
   await dive();
 
   // ---- no place is found from where the six viewpoints stand, and nothing on the tour: a sight has to be swum
-  // to. (An animal that happens by is another matter: one turtle keeps near where the swimmer wakes.)
-  const animals = ['turtle', 'manta', 'jellies', 'school'];
+  // to. (An animal that happens by is another matter: one turtle keeps near where the swimmer wakes, and the
+  // reef sharks' round goes past it.)
+  const animals = ['turtle', 'manta', 'jellies', 'school', 'whale', 'reef'];
   const placesFound = async () => (await found()).filter((id) => !animals.includes(id));
   for (const digit of [1, 2, 3, 4, 5, 6]) {
     await chrome.page.keyboard.press('Digit' + digit);
@@ -223,18 +224,20 @@ try {
       changed > 150,
       `${id}: it is drawn where the page thinks it is (${changed} pixels in the middle of the picture are its)`,
     );
+    // (turned away from it before the moment runs on again: half a second with it in view puts it in the book,
+    // and a machine that is busy can take that long between two steps of a test)
+    await go(eye, [2 * eye[0] - at[0], 2 * eye[1] - at[1], 2 * eye[2] - at[2]]);
     await hold(false);
-    // (it has moved on a little since: asked again, and looked at from the same side)
-    const now = (await life())[kind];
-    const from = [now[0] + eye[0] - at[0], now[1] + eye[1] - at[1], now[2] + eye[2] - at[2]];
-    await go(from, [2 * from[0] - now[0], 2 * from[1] - now[1], 2 * from[2] - now[2]]);
     await wait(1100);
     // (jellyfish keep company: with one behind there is as likely as not another ahead)
     const behind = id !== 'jellies' && (await found()).includes(id);
     const again = (await life())[kind];
     await go([again[0] + eye[0] - at[0], again[1] + eye[1] - at[1], again[2] + eye[2] - at[2]], again);
     const seen = await logged(id);
-    check(!behind && seen, `${id}: not in the book with it behind the swimmer, in it with it in view`);
+    check(
+      !behind && seen,
+      `${id}: not in the book with it behind the swimmer${behind ? ' (it was)' : ''}, in it with it in view${seen ? '' : ' (it was not)'}`,
+    );
   }
   const school = (await life()).school;
   await go([school[0], school[1], school[2]], [school[0], school[1], school[2] - 5]);
@@ -271,10 +274,10 @@ try {
   await chrome.page.evaluate(() => window.__hollowtide.whale(-200)); // (and away she goes: the rest is not about her)
   // the reef sharks, on their circuit: asked where the one that goes alone is, and gone to. Not found with it
   // below and behind; found looking down at it from near by.
-  await chrome.page.evaluate(() => window.__hollowtide.unlog('reef')); // (one may have happened by already)
   const loner = async () => (await chrome.page.evaluate(() => window.__hollowtide.sharks()))[2];
   let shark = await loner();
   await go([shark[0], shark[1] + 4, shark[2]], [shark[0], shark[1] + 14, shark[2] + 0.1]);
+  await chrome.page.evaluate(() => window.__hollowtide.unlog('reef')); // (one may have happened by already)
   await wait(900);
   const sharkBehind = (await found()).includes('reef');
   shark = await loner();
@@ -286,12 +289,12 @@ try {
 
   // the nurse sharks, asleep on the sand: not found with one's back to them, found looking at them from near
   // by; a swimmer who comes that close stirs them, which raises the silt; and they cannot be swum through
-  await chrome.page.evaluate(() => window.__hollowtide.unlog('nurse')); // (they lie not far from where the dive begins)
   const pile = (await chrome.page.evaluate(() => window.__hollowtide.nurses())).at;
   const [ox, oz] = [Math.cos(pile[3]), Math.sin(pile[3])];
   const beside = [pile[0] + ox * 3.2, pile[1] + 1.2, pile[2] + oz * 3.2];
   const calm = await chrome.page.evaluate(() => window.__hollowtide.silt().all);
   await go(beside, [beside[0] + ox * 10, beside[1], beside[2] + oz * 10]);
+  await chrome.page.evaluate(() => window.__hollowtide.unlog('nurse')); // (they lie not far from where the dive begins)
   await wait(900);
   const pileBehind = (await found()).includes('nurse');
   await go(beside, pile);

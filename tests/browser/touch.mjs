@@ -206,7 +206,7 @@ for (const [name, viewport] of [
     await tap('#log-back');
     await chrome.page.waitForTimeout(300);
     check(
-      logPage.state === 'menu log' && logPage.cards === 16 && logPage.back && (await state(chrome)) === 'menu',
+      logPage.state === 'menu log' && logPage.cards === 18 && logPage.back && (await state(chrome)) === 'menu',
       `${name}: the panel's logbook button opens the book (${logPage.cards} cards), and its back button, on the screen, goes back`,
     );
 

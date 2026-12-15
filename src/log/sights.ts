@@ -253,7 +253,8 @@ export function createSpotter(): (waters: Waters, dt: number, skip: (id: string)
       if (skip(sight.id)) continue;
       const before = seen.get(sight.id) ?? 0;
       const now = SEEN[sight.id]!(waters) ? before + dt : Math.max(0, before - dt * 0.5);
-      seen.set(sight.id, now);
+      // (found, it is forgotten: if the book is emptied, it has to be seen again to be in it again)
+      seen.set(sight.id, now >= HOLD ? 0 : now);
       if (now >= HOLD) found.push(sight);
     }
     return found;

@@ -106,6 +106,20 @@ describe('what there is to find', () => {
     expect(passing(there, HOLD * 0.8, none)).toEqual([]);
   });
 
+  it('a sight taken out of the book again has to be seen again: it does not come back from elsewhere', () => {
+    const spot = createSpotter();
+    const none = () => false;
+    const [there, elsewhere] = [waters(-4, -33, -6), waters(120, -20, 120)];
+    expect(spot(there, 0.3, none)).toEqual([]);
+    expect(spot(there, 0.3, none).map((sight) => sight.id)).toEqual(['tail']);
+    // the book is emptied (the logbook's own button does that), and the swimmer is somewhere else by then
+    expect(spot(elsewhere, 0.1, none)).toEqual([]);
+    expect(spot(elsewhere, 0.1, none)).toEqual([]);
+    // back there, it takes its half second as it did the first time
+    expect(spot(there, 0.3, none)).toEqual([]);
+    expect(spot(there, 0.3, none).map((sight) => sight.id)).toEqual(['tail']);
+  });
+
   it('the sharks are seen by looking at them from near by: not behind one, nor from far off', () => {
     // (the swimmer here looks north, along -z)
     const at = (nurses: number[] | null, sharks: number[][] | null = null) => waters(0, -40, 0, { nurses, sharks });

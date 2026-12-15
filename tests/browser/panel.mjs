@@ -484,7 +484,11 @@ try {
   await chrome.page.keyboard.press('KeyO');
   await wait(400);
   const letGo = await note();
-  check((await shot()) === plain && /let go/.test(letGo), 'let go again, the picture is what it was to the last pixel');
+  const same = (await shot()) === plain;
+  check(
+    same && /let go/.test(letGo),
+    `let go again ("${letGo}"), the picture is what it was to the last pixel${same ? '' : ' (it is not)'}`,
+  );
   await chrome.page.keyboard.press('KeyB');
   await chrome.page.keyboard.press('KeyB');
   await wait(300);
